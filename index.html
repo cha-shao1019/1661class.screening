@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F2994A">
 <title>粉筆橋</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,37 +13,34 @@
 <link rel="stylesheet" href="css/home.css">
 </head>
 <body class="home">
-<header class="top">
-  <span class="brand">粉筆橋</span>
-  <a href="settings.html" class="top-link">設定</a>
+<header class="home-top">
+  <span class="logo"><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true"><path d="M2 8.5c5-4 10-5.5 15-3.2s10 2.2 15-2.8" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></svg>粉筆橋</span>
+  <a href="settings.html" class="home-set">設定</a>
 </header>
 
-<main class="wrap">
-  <h1>這台裝置要做什麼？</h1>
-
-  <div class="roles">
-    <button type="button" class="role" id="rolePresent" aria-expanded="false" aria-controls="pair">
-      <span class="role-title">投影</span>
-      <span class="role-desc">老師的電腦或手機。放檔案、翻頁、在旁邊看大屏畫面、一起寫筆記。</span>
+<main class="split">
+  <section class="half half-present">
+    <button type="button" class="half-hit" id="rolePresent" aria-expanded="false" aria-controls="pair">
+      <span class="half-word">投影</span>
+      <span class="half-desc">在老師的電腦或手機上開</span>
     </button>
-    <a class="role" href="screen.html">
-      <span class="role-title">放映</span>
-      <span class="role-desc">教室大屏。全螢幕顯示檔案，直接用手或電子筆在檔案上寫。</span>
-    </a>
-  </div>
-
-  <form class="pair" id="pair" hidden>
-    <label for="codeInput">輸入屏幕的連線編號或代稱</label>
-    <div class="pair-row">
-      <input id="codeInput" inputmode="text" autocomplete="off" placeholder="例如 482913 或 三年二班" required>
-      <button type="submit">連線</button>
-    </div>
-    <p class="pair-error" id="pairError" role="alert"></p>
-    <ul class="recent" id="recent"></ul>
-  </form>
+    <form class="pair" id="pair" hidden>
+      <label for="codeInput">屏幕上的 6 碼編號，或屏幕代稱</label>
+      <div class="pair-row">
+        <input id="codeInput" autocomplete="off" placeholder="482913" required>
+        <button type="submit">連線</button>
+      </div>
+      <p class="pair-error" id="pairError" role="alert"></p>
+      <ul class="recent" id="recent"></ul>
+    </form>
+  </section>
+  <a class="half half-screen" href="screen.html">
+    <span class="half-word">放映</span>
+    <span class="half-desc">在教室大屏上開</span>
+  </a>
 </main>
 
-<footer class="mode" id="modeNote" hidden>目前是單機示範：同一個瀏覽器的分頁之間會同步。填好 js/config.js 的 Firebase 設定後，任何裝置都能連線。</footer>
+<p class="mode" id="modeNote" hidden>單機示範模式：只有這個瀏覽器的分頁會同步。在 js/config.js 填入 Firebase 設定後就能跨裝置。</p>
 
 <script type="module" src="js/home.js"></script>
 </body>

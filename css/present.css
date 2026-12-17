@@ -9,13 +9,13 @@ h2 { margin: 0; font-size: 15px; font-weight: 700; }
 
 /* 頂列 */
 .bar { grid-column: 1; display: flex; align-items: center; gap: 22px; padding: 0 22px; border-bottom: 1px solid var(--line); min-width: 0; }
-.brand { font: 700 20px var(--kai); color: var(--chalk); text-decoration: none; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font: 700 20px var(--kai); color: var(--chalk); text-decoration: none; white-space: nowrap; }
 .room { display: flex; align-items: center; gap: 10px; font-size: 15px; min-width: 0; }
 .room b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .live { width: 9px; height: 9px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 4px rgba(242, 153, 74, .2); flex: none; }
 .code { color: var(--mute); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
 .now { color: var(--mute); font-size: 14px; white-space: nowrap; }
-.end { margin-left: auto; height: 38px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: transparent; font-size: 14px; white-space: nowrap; }
+.end { margin-left: auto; height: 38px; padding: 0 16px; border-radius: 4px; border: 1px solid var(--line); background: transparent; font-size: 14px; white-space: nowrap; }
 .end:hover { border-color: var(--orange); color: var(--orange); }
 
 /* 左：即時畫面、翻頁、備註 */
@@ -31,10 +31,10 @@ h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .preview .media-note { display: grid; place-items: center; padding: 30px; color: #6B665D; background: #fff; }
 .preview canvas.ink { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .preview canvas.ink:not(.ink-live) { pointer-events: none; }
-.empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; color: var(--mute); font: 400 22px/1.6 var(--kai); border: 1.5px dashed var(--line); border-radius: 4px; }
+.empty { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 28px; color: var(--mute); font: 400 26px/1.5 var(--kai); border: 1.5px dashed var(--line); }
 
 .nav { display: flex; align-items: center; gap: 12px; padding: 18px 22px 14px; }
-.nav-btn { width: 52px; height: 52px; border-radius: 14px; border: 1px solid var(--line); background: var(--slate-2); display: grid; place-items: center; flex: none; }
+.nav-btn { width: 52px; height: 52px; border-radius: 6px; border: 1px solid var(--line); background: var(--slate-2); display: grid; place-items: center; flex: none; }
 .nav-btn.nav-next { width: 76px; background: var(--orange); border-color: var(--orange); color: var(--orange-ink); }
 .nav-btn:disabled { opacity: .35; cursor: default; }
 .page { font: 700 22px var(--kai); min-width: 92px; text-align: center; font-variant-numeric: tabular-nums; }
@@ -50,7 +50,7 @@ h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .tray { grid-column: 2; grid-row: 1 / -1; background: var(--slate-2); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .files { flex: 1 1 auto; min-height: 140px; display: flex; flex-direction: column; border-bottom: 1px solid var(--line); }
 .tray-head { height: 60px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; border-bottom: 1px solid var(--line); }
-.add { position: relative; height: 36px; padding: 0 14px; border-radius: 10px; background: var(--chalk); color: var(--slate); font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; cursor: pointer; }
+.add { position: relative; height: 36px; padding: 0 14px; border-radius: 4px; background: var(--chalk); color: var(--slate); font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; cursor: pointer; }
 .add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .add:focus-within { outline: 3px solid var(--orange); outline-offset: 2px; }
 #fileList { list-style: none; margin: 0; padding: 6px 0; overflow-y: auto; flex: 1; }
@@ -60,7 +60,7 @@ h2 { margin: 0; font-size: 15px; font-weight: 700; }
 #fileList .kind { flex: none; width: 30px; font-size: 12px; color: var(--mute); }
 #fileList .name { flex: 1; min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fileList li.on .name { color: var(--orange); font-weight: 500; }
-#fileList .del { width: 40px; height: 40px; margin-right: 8px; border: 0; background: transparent; color: var(--mute); border-radius: 8px; display: grid; place-items: center; opacity: 0; }
+#fileList .del { width: 40px; height: 40px; margin-right: 8px; border: 0; background: transparent; color: var(--mute); border-radius: 4px; display: grid; place-items: center; opacity: 0; }
 #fileList li:hover .del, #fileList .del:focus-visible { opacity: 1; }
 #fileList .hint { padding: 16px 18px; font-size: 14px; color: var(--mute); line-height: 1.6; }
 
@@ -68,7 +68,7 @@ h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .tools h2 { padding: 0 4px; }
 .tool-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .tool-grid button {
-  height: 76px; border-radius: 14px; border: 0; background: transparent;
+  height: 76px; border-radius: 4px; border: 0; background: transparent;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
   font-size: 13px; color: var(--chalk); transition: background .15s ease-out;
 }
@@ -76,12 +76,12 @@ h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .tool-grid button[aria-pressed="true"] { background: var(--chalk); color: var(--slate); }
 .tool-opts { padding: 16px 12px 4px; border-top: 1px solid var(--line); --ring: var(--chalk); --ring-gap: var(--slate-2); color: var(--chalk); }
 
-dialog { border: 1px solid var(--line); border-radius: 18px; background: var(--slate-2); color: var(--chalk); padding: 26px; width: min(460px, 92vw); }
+dialog { border: 1px solid var(--line); border-radius: 6px; background: var(--slate-2); color: var(--chalk); padding: 26px; width: min(460px, 92vw); }
 dialog::backdrop { background: rgba(10, 11, 12, .55); }
 dialog h2 { font: 700 22px var(--kai); margin-bottom: 10px; }
 dialog p { color: var(--mute); line-height: 1.7; font-size: 15px; }
 .dlg-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 22px; }
-.dlg-actions button { height: 44px; padding: 0 16px; border-radius: 12px; font-size: 15px; }
+.dlg-actions button { height: 44px; padding: 0 16px; border-radius: 4px; font-size: 15px; }
 .ghost { background: transparent; border: 1px solid var(--line); }
 .primary { background: var(--orange); border: 1px solid var(--orange); color: var(--orange-ink); font-weight: 700; }
 

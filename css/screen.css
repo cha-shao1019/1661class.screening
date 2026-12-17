@@ -21,10 +21,12 @@ body.screen { background: var(--paper); color: var(--ink); overflow: hidden; tou
 .idle p { margin: 0; }
 .idle-name { font: 700 clamp(28px, 4.4vw, 72px)/1.2 var(--kai); }
 .idle-class { font-size: clamp(16px, 1.6vw, 26px); color: var(--ink-mute); min-height: 1.4em; }
-.idle-code { margin-top: 3vh !important; font: 700 clamp(72px, 15vw, 260px)/1 var(--kai); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
-.idle-hint { font-size: clamp(16px, 1.6vw, 26px); color: var(--ink-mute); }
+.idle-code { position: relative; width: fit-content; margin-top: 3vh !important; font: 700 clamp(72px, 15vw, 260px)/1 var(--kai); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.idle-code::after { content: ""; position: absolute; left: 0; right: 0; bottom: -0.12em; height: .09em; background: var(--orange); border-radius: 99px; transform: rotate(-.6deg); }
+.idle-logo { position: fixed; left: 9vw; bottom: 5vh; display: inline-flex; align-items: center; gap: 10px; font: 700 20px var(--kai); color: var(--ink-mute); }
+.idle-hint { margin-top: 3.5vh !important; font-size: clamp(16px, 1.6vw, 26px); color: var(--ink-mute); }
 .idle-actions { display: flex; gap: 24px; align-items: center; margin-top: 5vh; }
-.idle-actions button { height: 52px; padding: 0 26px; border-radius: 26px; border: 1.5px solid var(--ink); background: transparent; font-size: 17px; }
+.idle-actions button { height: 52px; padding: 0 26px; border-radius: 4px; border: 1.5px solid var(--ink); background: transparent; font-size: 17px; }
 .idle-actions a { color: var(--ink-mute); font-size: 17px; }
 
 /* 工具列：浮在檔案上，可收成一顆按鈕 */
@@ -72,7 +74,7 @@ body.screen { background: var(--paper); color: var(--ink); overflow: hidden; tou
 /* 更多：大圖示 */
 .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .grid button, .grid a {
-  aspect-ratio: 1 / 1; border-radius: 18px; border: 0;
+  aspect-ratio: 1 / 1; border-radius: 8px; border: 0;
   background: rgba(43, 42, 39, 0.06); color: var(--ink); text-decoration: none;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   font-size: 14px; transition: background .16s ease-out;

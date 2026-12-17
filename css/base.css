@@ -57,7 +57,7 @@ button { cursor: pointer; }
 .size-dot span { border-radius: 50%; display: block; }
 .size input { flex: 1; accent-color: var(--orange); height: 32px; }
 .dash { display: flex; gap: 8px; }
-.dash button { flex: 1; height: 44px; border-radius: 12px; border: 1.5px solid rgba(128,128,128,.35); background: transparent; display: grid; place-items: center; }
+.dash button { flex: 1; height: 44px; border-radius: 4px; border: 1.5px solid rgba(128,128,128,.35); background: transparent; display: grid; place-items: center; }
 .dash button[aria-pressed="true"] { border-color: currentColor; }
 
 .toast {
