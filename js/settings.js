@@ -16,6 +16,11 @@ $('alias').addEventListener('change', () => {
   flash();
 });
 
+for (const [id, def] of [['tap2Undo', true], ['tap3Redo', true]]) {
+  $(id).checked = store.get(id, def);
+  $(id).addEventListener('change', () => { store.set(id, $(id).checked); flash(); });
+}
+
 $('penOnly').checked = store.get('penOnly', false);
 $('penOnly').addEventListener('change', () => { store.set('penOnly', $('penOnly').checked); flash(); });
 

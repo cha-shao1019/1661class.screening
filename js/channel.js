@@ -4,7 +4,14 @@
 import { firebaseConfig } from './config.js';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
-export const mode = firebaseConfig ? 'cloud' : 'local';
+// 開發測試用：網址加上 ?local=1 會改用單機示範模式（記在這台瀏覽器），?local=0 改回雲端
+let forceLocal = false;
+try {
+  const q = new URLSearchParams(location.search);
+  if (q.has('local')) localStorage.setItem('chalkbridge:forceLocal', q.get('local') === '0' ? '' : '1');
+  forceLocal = !!localStorage.getItem('chalkbridge:forceLocal');
+} catch { /* 略過 */ }
+export const mode = firebaseConfig && !forceLocal ? 'cloud' : 'local';
 
 let fb;
 async function firebase() {

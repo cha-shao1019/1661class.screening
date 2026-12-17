@@ -1,7 +1,7 @@
 import { openRoom, newCode, registerAlias } from './channel.js';
 import { store, nowClass, classLabel, toast } from './store.js';
 import { icon } from './icons.js';
-import { toolOptions, enableLongPressTips, watchPen } from './ui.js';
+import { toolOptions, enableLongPressTips, watchPen, bindPageKeys, tapHandler } from './ui.js';
 import { makeSession, currentFile } from './session.js';
 import { Pane } from './pane.js';
 
@@ -31,8 +31,12 @@ const setFocus = slot => {
   for (const p of panes) p.el.classList.toggle('focus', p.slot === focus);
 };
 const panes = ['current', 'side'].map(slot => new Pane($('stage'), slot, {
-  session, onFocus: setFocus
+  session, onFocus: setFocus, onTap: tapHandler(session)
 }));
+const paneOf = slot => panes.find(p => p.slot === slot);
+const next = () => { if (!paneOf(focus).step(1)) session.go(1, focus); };
+const prev = () => { if (!paneOf(focus).step(-1)) session.go(-1, focus); };
+bindPageKeys({ next, prev, black: () => session.toggleBlackout() });
 watchPen();
 panes[0].el.classList.add('focus');
 const syncPen = () => panes.forEach(p => p.setPen(pen));
@@ -65,6 +69,7 @@ function renderDock() {
     <button type="button" data-act="next" data-label="下一頁">${icon('next', 28)}</button>
     <button type="button" data-act="prev" data-label="上一頁">${icon('prev', 28)}</button>
     <span class="sep"></span>
+    <button type="button" data-act="redo" data-label="重做">${icon('redo', 26)}</button>
     <button type="button" data-act="undo" data-label="復原">${icon('undo', 26)}</button>
     ${TOOLS.slice().reverse().map(([ic, tool, label]) =>
       `<button type="button" data-tool="${tool || ''}" data-label="${label}" aria-pressed="${pen.tool === tool}">${icon(ic, 26)}</button>`).join('')}
@@ -82,6 +87,7 @@ function openPop(kind) {
     const blk = !!(S.control && S.control.blackout);
     pop.innerHTML = `<div class="grid">
       <button type="button" data-m="split" aria-pressed="${!!S.side}">${icon('split', 30)}並排</button>
+      <button type="button" data-m="fit">${icon('fitpage', 30)}整頁</button>
       <button type="button" data-m="board">${icon('board', 30)}白板頁</button>
       <button type="button" data-m="clear">${icon('trash', 30)}清除本頁</button>
       <button type="button" data-m="black" aria-pressed="${blk}">${icon('blackout', 30)}黑屏</button>
@@ -97,6 +103,7 @@ function openPop(kind) {
 
 function more(m) {
   if (m === 'split') session.toggleSplit();
+  if (m === 'fit') paneOf(focus).fitPage();
   if (m === 'board') session.addBoard(S.side ? focus : 'current');
   if (m === 'clear') session.clear(focus);
   if (m === 'black') session.toggleBlackout();
@@ -116,6 +123,7 @@ dock.addEventListener('click', e => {
   if (b.dataset.act === 'prev') { session.go(-1, focus); return; }
   if (b.dataset.act === 'next') { session.go(1, focus); return; }
   if (b.dataset.act === 'undo') { session.undo(); return; }
+  if (b.dataset.act === 'redo') { session.redo(); return; }
   if ('tool' in b.dataset) {
     const tool = b.dataset.tool || null;
     const same = pen.tool === tool;

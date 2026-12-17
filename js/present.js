@@ -3,7 +3,7 @@ import { store, uid, nowClass, classLabel, toast } from './store.js';
 import { renderPageCanvas } from './viewer.js';
 import { drawStroke } from './ink.js';
 import { icon } from './icons.js';
-import { toolOptions, enableLongPressTips, watchPen } from './ui.js';
+import { toolOptions, enableLongPressTips, watchPen, bindPageKeys, tapHandler } from './ui.js';
 import { checkFile, ACCEPT } from './files.js';
 import { makeSession, currentFile, fileAt, strokesFor, fileList, pk } from './session.js';
 import { Pane } from './pane.js';
@@ -30,8 +30,9 @@ function setFocus(slot) {
   render(S);
 }
 const panes = ['current', 'side'].map(slot => new Pane($('panes'), slot, {
-  session, muted: true, onFocus: setFocus
+  session, muted: true, onFocus: setFocus, onTap: tapHandler(session)
 }));
+const paneOf = slot => panes.find(p => p.slot === slot);
 watchPen();
 const syncPen = () => panes.forEach(p => p.setPen(pen));
 syncPen();
@@ -39,7 +40,8 @@ syncPen();
 /* ---------- 工具（大圖示，點畫筆／螢光筆才展開第二層） ---------- */
 const TOOLS = [
   ['pointer', 'tool', '', '操作'], ['pen', 'tool', 'pen', '畫筆'], ['highlighter', 'tool', 'hl', '螢光筆'],
-  ['eraser', 'tool', 'eraser', '橡皮擦'], ['undo', 'act', 'undo', '復原'], ['trash', 'act', 'clear', '清除本頁'],
+  ['eraser', 'tool', 'eraser', '橡皮擦'], ['undo', 'act', 'undo', '復原'], ['redo', 'act', 'redo', '重做'],
+  ['trash', 'act', 'clear', '清除本頁'], ['fitpage', 'act', 'fit', '整頁'],
   ['split', 'act', 'split', '並排'], ['board', 'act', 'board', '白板頁'], ['blackout', 'act', 'black', '黑屏'],
   ['download', 'act', 'download', '下載筆記']
 ];
@@ -69,6 +71,8 @@ $('toolGrid').addEventListener('click', e => {
   }
   const a = b.dataset.act;
   if (a === 'undo') session.undo();
+  if (a === 'redo') session.redo();
+  if (a === 'fit') paneOf(focus).fitPage();
   if (a === 'clear') session.clear(focus);
   if (a === 'split') { if (!S.side) focus = 'side'; session.toggleSplit(); }
   if (a === 'board') session.addBoard(S.side ? focus : 'current');
@@ -81,10 +85,10 @@ enableLongPressTips(document);
 $('prevBtn').onclick = () => session.go(-1, focus);
 $('nextBtn').onclick = () => session.go(1, focus);
 $('pageRange').onchange = e => { const f = fileAt(S, focus); if (f) session.open(f.id, +e.target.value - 1, focus); };
-document.addEventListener('keydown', e => {
-  if (e.target.closest('textarea, input')) return;
-  if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); session.go(1, focus); }
-  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); session.go(-1, focus); }
+bindPageKeys({
+  next: () => { if (!paneOf(focus).step(1)) session.go(1, focus); },
+  prev: () => { if (!paneOf(focus).step(-1)) session.go(-1, focus); },
+  black: () => session.toggleBlackout()
 });
 
 /* ---------- 備註（只有投影端看得到） ---------- */

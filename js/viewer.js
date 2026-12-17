@@ -21,7 +21,10 @@ function remember(key, canvas) {
 async function paintPage(doc, page, cssWidth) {
   const d = Math.min(window.devicePixelRatio || 1, 2);
   const pg = await doc.getPage(page + 1);
-  const v = pg.getViewport({ scale: (cssWidth * d) / pg.getViewport({ scale: 1 }).width });
+  const base = pg.getViewport({ scale: 1 });
+  // 放大很多時，畫布最長邊不超過 4096，避免超過瀏覽器上限
+  const scale = Math.min(cssWidth * d / base.width, 4096 / Math.max(base.width, base.height));
+  const v = pg.getViewport({ scale });
   const c = document.createElement('canvas');
   c.width = Math.round(v.width); c.height = Math.round(v.height);
   await pg.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
@@ -137,26 +140,73 @@ export class Viewer {
     setTimeout(() => { this.applying = false; }, 300);
   }
 
+  /**
+   * 檢視範圍。null＝自動：直式檔案填滿寬度、從頂端開始；橫式檔案整頁顯示。
+   * { page: true }＝整頁；{ z, x, y }＝倍率（以填滿寬度為 1）與畫面中心落在檔案上的位置（0–1）。
+   */
+  setView(v) {
+    this.view = v || null;
+    this.layout();
+  }
+
+  /** 舞台上的一點（相對舞台左上角）對應到檔案上的哪裡（0–1） */
+  docAt(cx, cy) {
+    return [(cx - this.pad - this.left) / this.w, (cy - this.pad - this.top) / this.h];
+  }
+
+  /** 要讓檔案上的點 D 出現在舞台上的 (cx, cy)，倍率為 z 時的檢視範圍 */
+  viewAt(D, cx, cy, z) {
+    z = this.clampZ(z);
+    const w = this.pw * z, h = this.pw / this.ratio * z;
+    const left = cx - this.pad - D[0] * w, top = cy - this.pad - D[1] * h;
+    return { z, x: (this.pw / 2 - left) / w, y: (this.ph / 2 - top) / h };
+  }
+
+  clampZ(z) {
+    const pageZ = Math.min(1, this.ph / (this.pw / this.ratio));
+    return Math.min(Math.max(4, pageZ * 4), Math.max(pageZ, z));
+  }
+
+  /** 翻頁鍵：放大或直式檔案時先往下（上）捲，捲到底才回傳 false 讓它翻頁 */
+  step(dir) {
+    if (!this.eff || this.h <= this.ph + 1) return null;
+    const atEnd = dir > 0 ? this.top <= this.ph - this.h + 1 : this.top >= -1;
+    if (atEnd) return null;
+    const v = { z: this.eff.z, x: this.eff.x, y: this.eff.y + dir * 0.85 * this.ph / this.h };
+    this.setView(v);
+    return this.eff;
+  }
+
   layout(force) {
     if (this.sheet.hidden) return;
     const r = this.stage.getBoundingClientRect();
-    const aw = r.width - this.pad * 2, ah = r.height - this.pad * 2;
-    if (aw <= 0 || ah <= 0) return;
-    let w = aw, h = aw / this.ratio;
-    if (h > ah) { h = ah; w = ah * this.ratio; }
-    w = Math.floor(w); h = Math.floor(h);
+    const pw = r.width - this.pad * 2, ph = r.height - this.pad * 2;
+    if (pw <= 0 || ph <= 0) return;
+    this.pw = pw; this.ph = ph;
+    const h0 = pw / this.ratio;
+    const v = this.view || (this.ratio < 1 ? { z: 1, x: 0.5, y: 0 } : { page: true });
+    const z = v.page ? this.clampZ(0) : this.clampZ(v.z);
+    const w = Math.floor(pw * z), h = Math.floor(h0 * z);
+    let left = (pw - w) / 2, top = (ph - h) / 2;
+    if (w > pw) left = Math.min(0, Math.max(pw - w, pw / 2 - (v.page ? 0.5 : v.x) * w));
+    if (h > ph) top = Math.min(0, Math.max(ph - h, ph / 2 - (v.page ? 0.5 : v.y) * h));
+    left = Math.round(left); top = Math.round(top);
+    this.left = left; this.top = top;
+    this.eff = { z, x: (pw / 2 - left) / w, y: (ph / 2 - top) / h };
     const s = this.sheet.style;
     s.width = w + 'px'; s.height = h + 'px';
-    s.left = Math.round((r.width - w) / 2) + 'px';
-    s.top = Math.round((r.height - h) / 2) + 'px';
+    s.left = left + this.pad + 'px';
+    s.top = top + this.pad + 'px';
     const changed = force || w !== this.w || h !== this.h;
     this.w = w; this.h = h;
     if (!changed) return;
-    this.onLayout && this.onLayout(w, h);
-    if (this.file && this.file.kind === 'pdf' && this.pdfPage) {
-      clearTimeout(this.rt);
-      this.rt = setTimeout(() => this.#renderPdf(), force ? 0 : 120);
-    }
+    // 縮放時畫布先跟著拉伸，停下來 0.1 秒後再用新的解析度重畫，拖起來才順
+    clearTimeout(this.rt);
+    const redraw = () => {
+      this.onLayout && this.onLayout(this.w, this.h);
+      if (this.file && this.file.kind === 'pdf' && this.pdfPage) this.#renderPdf();
+    };
+    if (force) redraw(); else this.rt = setTimeout(redraw, 100);
   }
 
   async #renderPdf() {

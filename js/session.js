@@ -28,8 +28,15 @@ export function liveFor(st, fileId, page, myCid) {
 }
 
 export function makeSession(room, getState) {
-  const mine = [];
+  // 這台裝置做過的動作，用來復原與重做。每筆是 { items: [{ path, s }], add: true/false }
+  const past = [], future = [];
   const cid = uid();
+  const apply = (items, add) => {
+    const u = {};
+    for (const { path, s } of items) u[path] = add ? s : null;
+    room.update(u);
+  };
+  const record = a => { past.push(a); if (past.length > 200) past.shift(); future.length = 0; };
   const here = slot => {
     const st = getState();
     const c = st[slot] || {};
@@ -48,22 +55,44 @@ export function makeSession(room, getState) {
       const { fileId, page } = here(slot);
       if (!fileId) return;
       const path = `strokes/${fileId}/${pk(page)}/${s.id}`;
-      mine.push(path);
-      room.update({ [path]: JSON.parse(JSON.stringify(s)), [`live/${cid}`]: null });
+      const clean = JSON.parse(JSON.stringify(s));
+      record({ items: [{ path, s: clean }], add: true });
+      room.update({ [path]: clean, [`live/${cid}`]: null });
     },
     erase(ids, slot = 'current') {
-      const { fileId, page } = here(slot);
-      const u = {};
-      for (const id of ids) u[`strokes/${fileId}/${pk(page)}/${id}`] = null;
-      room.update(u);
-    },
-    undo() {
-      const p = mine.pop();
-      if (p) room.update({ [p]: null });
+      const { st, fileId, page } = here(slot);
+      const byId = (st.strokes && st.strokes[fileId] && st.strokes[fileId][pk(page)]) || {};
+      const items = ids.filter(id => byId[id]).map(id => ({ path: `strokes/${fileId}/${pk(page)}/${id}`, s: byId[id] }));
+      if (!items.length) return;
+      record({ items, add: false });
+      apply(items, false);
     },
     clear(slot = 'current') {
-      const { fileId, page } = here(slot);
-      if (fileId) room.update({ [`strokes/${fileId}/${pk(page)}`]: null });
+      const { st, fileId, page } = here(slot);
+      if (!fileId) return;
+      const byId = (st.strokes && st.strokes[fileId] && st.strokes[fileId][pk(page)]) || {};
+      const items = Object.entries(byId).filter(([, v]) => v).map(([id, v]) => ({ path: `strokes/${fileId}/${pk(page)}/${id}`, s: v }));
+      if (!items.length) return;
+      record({ items, add: false });
+      apply(items, false);
+    },
+    undo() {
+      const a = past.pop();
+      if (!a) return false;
+      future.push(a);
+      apply(a.items, !a.add);
+      return true;
+    },
+    redo() {
+      const a = future.pop();
+      if (!a) return false;
+      past.push(a);
+      apply(a.items, a.add);
+      return true;
+    },
+    /** 縮放、捲動的位置，兩邊同步 */
+    view(v, slot = 'current') {
+      room.update({ [`view/${slot}`]: v ? { z: +v.z.toFixed(4), x: +v.x.toFixed(4), y: +v.y.toFixed(4) } : null });
     },
     go(delta, slot = 'current') {
       const { st, fileId, page } = here(slot);
@@ -78,12 +107,13 @@ export function makeSession(room, getState) {
         u[`files/${fileId}/pages`] = next + 1;
       }
       u[`${slot}/page`] = next;
+      u[`view/${slot}`] = null;
       room.update(u);
     },
     open(fileId, page = 0, slot = 'current') {
       const st = getState();
       const other = slot === 'current' ? 'side' : 'current';
-      const u = { [slot]: { fileId, page } };
+      const u = { [slot]: { fileId, page }, [`view/${slot}`]: null };
       // 同一份檔案不放兩邊：和另一邊對調
       if (st[other] && st[other].fileId === fileId) u[other] = st[slot] || null;
       room.update(u);
@@ -94,13 +124,14 @@ export function makeSession(room, getState) {
       const id = uid();
       room.update({
         [`files/${id}`]: { name: n > 1 ? `白板 ${n}` : '白板', kind: 'board', url: '', pages: 1, added: Date.now() },
-        [slot]: { fileId: id, page: 0 }
+        [slot]: { fileId: id, page: 0 },
+        [`view/${slot}`]: null
       });
     },
     /** 開或關並排。打開時，右邊放清單裡下一份檔案；沒有其他檔案就放一張白板 */
     toggleSplit() {
       const st = getState();
-      if (st.side) { room.update({ side: null }); return false; }
+      if (st.side) { room.update({ side: null, 'view/side': null }); return false; }
       if (!st.current) return false;
       const other = fileList(st).find(f => f.id !== st.current.fileId);
       if (other) room.update({ side: { fileId: other.id, page: 0 } });
