@@ -149,6 +149,7 @@ function render(st) {
 
 openRoom(code, render).then(r => {
   room = r;
+  room.onDisconnectRemove(`live/${session.cid}`);
   room.update({ 'meta/screen': { alias: alias || '', at: Date.now() } });
 }).catch(err => toast('連線失敗：' + err.message, 6000));
 

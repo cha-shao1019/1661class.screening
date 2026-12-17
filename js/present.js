@@ -108,7 +108,7 @@ $('fileInput').addEventListener('change', async e => {
     if (!r.ok) { toast(`${file.name}：${r.reason}`, 5000); continue; }
     try {
       toast(`上傳中：${file.name}`, 60000);
-      const url = await room.upload(file);
+      const url = await room.upload(file, p => toast(`上傳中：${file.name}　${Math.round(p * 100)}%`, 60000));
       const id = uid();
       const u = { [`files/${id}`]: { name: file.name, kind: r.kind, url, size: file.size, pages: 1, added: Date.now() } };
       if (!currentFile(S)) u.current = { fileId: id, page: 0 };
@@ -143,6 +143,8 @@ $('fileList').addEventListener('click', e => {
   const d = e.target.closest('[data-del]');
   if (d) {
     const id = d.dataset.del;
+    const gone = S.files && S.files[id];
+    if (gone) room.removeBlob(gone.url);
     const u = { [`files/${id}`]: null, [`strokes/${id}`]: null, [`notes/${id}`]: null };
     if (S.side && S.side.fileId === id) u.side = null;
     if (S.current && S.current.fileId === id) { u.current = S.side || null; u.side = null; }
@@ -172,12 +174,17 @@ function render(st) {
   if (document.activeElement !== $('notes')) $('notes').value = note || '';
   $('notes').disabled = !f;
   $('screenName').textContent = (st.meta && st.meta.screen && st.meta.screen.alias) || '屏幕';
-  renderFiles();
-  renderTools();
+  // 對方寫字時每 0.05 秒就會更新一次，清單和工具沒變就不重畫，免得打斷正在拖的滑桿
+  const fsig = JSON.stringify([fileList(st).map(x => [x.id, x.name, x.kind]), st.current && st.current.fileId, st.side && st.side.fileId]);
+  if (fsig !== lastFiles) { lastFiles = fsig; renderFiles(); }
+  const tsig = JSON.stringify([!!(st.control && st.control.blackout), !!st.side]);
+  if (tsig !== lastTools) { lastTools = tsig; renderTools(); }
 }
+let lastFiles, lastTools;
 
 openRoom(code, render).then(r => {
   room = r;
+  room.onDisconnectRemove(`live/${session.cid}`);
   room.update({ 'meta/presenter': { name: myName, at: Date.now() } });
 }).catch(err => toast('連線失敗：' + err.message, 6000));
 
@@ -254,6 +261,7 @@ $('endDlg').addEventListener('close', async () => {
       if (v !== 'download') save(bytes, notesName());
     }
   }
-  await room.update({ current: null, side: null, media: null, control: null, files: null, strokes: null, notes: null, 'meta/presenter': null });
+  for (const f of fileList(S)) room.removeBlob(f.url);
+  await room.update({ live: null, current: null, side: null, media: null, control: null, files: null, strokes: null, notes: null, 'meta/presenter': null });
   location.href = 'index.html';
 });

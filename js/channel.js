@@ -30,6 +30,52 @@ function setPath(obj, path, val) {
   if (val === null || val === undefined) delete o[last]; else o[last] = val;
 }
 
+// 沒有 Storage 時的備用做法：小檔案切成小段存在 Realtime Database（放在房間外面，避免每次同步都重傳）
+const SMALL = 8 * 1024 * 1024;
+const CHUNK = 512 * 1024;
+
+function b64(buf) {
+  const bytes = new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+async function uploadToDb(f, code, file, onProgress) {
+  const id = `${code}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const n = Math.ceil(file.size / CHUNK);
+  for (let i = 0; i < n; i++) {
+    const part = await file.slice(i * CHUNK, (i + 1) * CHUNK).arrayBuffer();
+    await f.db.set(f.db.ref(f.database, `blobs/${id}/c${i}`), b64(part));
+    onProgress && onProgress((i + 1) / n);
+  }
+  await f.db.set(f.db.ref(f.database, `blobs/${id}/meta`), { type: file.type || 'application/octet-stream', n, size: file.size });
+  return 'rtdb:' + id;
+}
+
+async function removeBlob(f, url) {
+  if (!String(url).startsWith('rtdb:')) return;
+  await f.db.remove(f.db.ref(f.database, 'blobs/' + url.slice(5)));
+}
+
+const resolved = new Map();
+/** 把 rtdb: 開頭的檔案位址換成瀏覽器能打開的網址；其他網址原樣回傳 */
+export function resolveUrl(url) {
+  if (!String(url || '').startsWith('rtdb:')) return Promise.resolve(url);
+  if (!resolved.has(url)) {
+    resolved.set(url, (async () => {
+      const f = await firebase();
+      const id = url.slice(5);
+      const meta = (await f.db.get(f.db.ref(f.database, `blobs/${id}/meta`))).val();
+      if (!meta) throw new Error('檔案已經不存在');
+      const parts = await Promise.all(Array.from({ length: meta.n }, (_, i) =>
+        f.db.get(f.db.ref(f.database, `blobs/${id}/c${i}`)).then(s => Uint8Array.from(atob(s.val() || ''), c => c.charCodeAt(0)))));
+      return URL.createObjectURL(new Blob(parts, { type: meta.type }));
+    })());
+  }
+  return resolved.get(url);
+}
+
 export const safeKey = s => String(s).trim().replace(/[.#$[\]/]/g, '_').slice(0, 60);
 
 export function newCode() { return String(Math.floor(100000 + Math.random() * 900000)); }
@@ -83,12 +129,21 @@ export async function openRoom(code, onState) {
     return {
       update: u => f.db.update(r, u),
       close: off,
-      async upload(file) {
-        if (!f.storage) throw new Error('還沒啟用 Firebase Storage，無法上傳檔案');
-        const p = f.st.ref(f.storage, `rooms/${code}/${Date.now()}_${safeKey(file.name)}`);
-        await f.st.uploadBytes(p, file, { contentType: file.type || 'application/octet-stream' });
-        return f.st.getDownloadURL(p);
-      }
+      onDisconnectRemove: path => f.db.onDisconnect(f.db.ref(f.database, `rooms/${code}/${path}`)).remove(),
+      async upload(file, onProgress) {
+        if (f.storage) {
+          try {
+            const p = f.st.ref(f.storage, `rooms/${code}/${Date.now()}_${safeKey(file.name)}`);
+            await f.st.uploadBytes(p, file, { contentType: file.type || 'application/octet-stream' });
+            return f.st.getDownloadURL(p);
+          } catch (err) {
+            if (file.size > SMALL) throw err;
+          }
+        }
+        if (file.size > SMALL) throw new Error('沒有啟用 Firebase Storage 時，檔案要小於 8 MB');
+        return uploadToDb(f, code, file, onProgress);
+      },
+      removeBlob: url => removeBlob(f, url)
     };
   }
 
@@ -105,11 +160,14 @@ export async function openRoom(code, onState) {
   return {
     async update(u) {
       apply(u);
-      try { localStorage.setItem(key, JSON.stringify(state)); } catch { /* 略過 */ }
+      const onlyLive = Object.keys(u).every(k => k.startsWith('live/'));
+      if (!onlyLive) { try { localStorage.setItem(key, JSON.stringify(state)); } catch { /* 略過 */ } }
       bc.postMessage({ type: 'update', u });
       emit();
     },
     async upload(file) { return URL.createObjectURL(file); },
+    onDisconnectRemove() {},
+    removeBlob() {},
     close() { bc.close(); }
   };
 }

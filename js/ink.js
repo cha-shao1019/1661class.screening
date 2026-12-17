@@ -24,12 +24,13 @@ export function drawStroke(ctx, s, w, h) {
 }
 
 export class Ink {
-  constructor(host, { onCommit, onErase, onPen } = {}) {
+  constructor(host, { onCommit, onErase, onPen, onLive } = {}) {
     this.base = this.#canvas('ink');
     this.live = this.#canvas('ink ink-live');
     host.append(this.base, this.live);
-    Object.assign(this, { onCommit, onErase, onPen });
+    Object.assign(this, { onCommit, onErase, onPen, onLive });
     this.strokes = [];
+    this.remote = [];
     this.hidden = new Set();
     this.color = '#F2994A';
     this.size = 5;
@@ -61,8 +62,10 @@ export class Ink {
     this.redraw();
   }
 
-  setStrokes(list) {
+  /** list：已完成的筆跡；remote：別台裝置正在寫、還沒放開的筆跡 */
+  setStrokes(list, remote = []) {
     this.strokes = list;
+    this.remote = remote;
     this.hidden.clear();
     this.redraw();
   }
@@ -73,6 +76,7 @@ export class Ink {
     ctx.clearRect(0, 0, this.base.width, this.base.height);
     ctx.setTransform(this.d, 0, 0, this.d, 0, 0);
     for (const s of this.strokes) if (!this.hidden.has(s.id)) drawStroke(ctx, s, this.w, this.h);
+    for (const s of this.remote) drawStroke(ctx, s, this.w, this.h);
   }
 
   #pt(ev) {
@@ -116,6 +120,17 @@ export class Ink {
     ctx.clearRect(0, 0, this.live.width, this.live.height);
     ctx.setTransform(this.d, 0, 0, this.d, 0, 0);
     drawStroke(ctx, this.cur, this.w, this.h);
+    // 寫的過程中，大約每 50 毫秒把目前這一筆送出去，另一台就能跟著畫
+    const now = performance.now();
+    if (this.onLive && now - (this.lastLive || 0) > 50) {
+      this.lastLive = now;
+      clearTimeout(this.liveTimer);
+      this.onLive(this.cur);
+    } else if (this.onLive) {
+      clearTimeout(this.liveTimer);
+      const cur = this.cur;
+      this.liveTimer = setTimeout(() => { if (this.cur === cur) { this.lastLive = performance.now(); this.onLive(cur); } }, 50);
+    }
   }
 
   #erase(x, y) {
@@ -142,7 +157,8 @@ export class Ink {
       if (this.erased.size && this.onErase) this.onErase([...this.erased]);
       return;
     }
-    if (s.pts.length < 2) return;
+    clearTimeout(this.liveTimer);
+    if (s.pts.length < 2) { this.onLive && this.onLive(null); return; }
     this.strokes = [...this.strokes, s];
     this.redraw();
     this.onCommit && this.onCommit(s);

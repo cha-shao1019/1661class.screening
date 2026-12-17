@@ -1,7 +1,7 @@
 // 一個畫面位置：檔案顯示 + 批註層。並排時會有兩個。
 import { Viewer } from './viewer.js';
 import { Ink } from './ink.js';
-import { fileAt, strokesFor } from './session.js';
+import { fileAt, strokesFor, liveFor } from './session.js';
 
 export class Pane {
   constructor(host, slot, { session, muted = false, onFocus, onPen }) {
@@ -18,8 +18,10 @@ export class Pane {
     this.ink = new Ink(this.viewer.sheet, {
       onCommit: s => session.commit(s, slot),
       onErase: ids => session.erase(ids, slot),
+      onLive: st => session.live(st, slot),
       onPen
     });
+    this.session = session;
     this.el.addEventListener('pointerdown', () => onFocus && onFocus(slot), true);
   }
 
@@ -37,6 +39,6 @@ export class Pane {
     this.viewer.show(f, page).then(() => {
       if (f && st.media && st.media.fileId === f.id) this.viewer.syncMedia(st.media);
     });
-    this.ink.setStrokes(f ? strokesFor(st, f.id, page) : []);
+    this.ink.setStrokes(f ? strokesFor(st, f.id, page) : [], f ? liveFor(st, f.id, page, this.session.cid) : []);
   }
 }

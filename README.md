@@ -30,11 +30,17 @@ PowerPoint 請先「另存新檔 › PDF」再上傳（瀏覽器沒辦法直接�
 
 1. 到 [Firebase 主控台](https://console.firebase.google.com/) 建立專案，加入一個「網頁應用程式」。
 2. 啟用 **Realtime Database**（地區選新加坡 `asia-southeast1` 比較近），把 `database.rules.json` 的內容貼到「規則」。
-3. 要上傳檔案的話，啟用 **Storage**。Storage 現在需要把專案升級成 Blaze（隨用隨付）方案才能用，不過免費額度仍然保留，一個班級的用量通常不會超過。
+3. （選用）啟用 **Storage**。沒有 Storage 也能上傳：8 MB 以下的檔案會切成小段存在 Realtime Database，免費方案就能用。要放更大的影片才需要 Storage，而 Storage 需要把專案升級成 Blaze（隨用隨付）方案，免費額度仍然保留。
 4. 把 SDK 設定貼進 `js/config.js` 的 `firebaseConfig`。
 5. push 到 GitHub，Vercel 會自動重新部署。
 
 > 目前的資料庫規則讓知道連線編號的人都能讀寫該房間。上課用足夠，但不適合放敏感資料。之後可以加上 Firebase 匿名登入再收緊規則。
+
+## 即時性
+
+- 寫字時大約每 0.05 秒把目前這一筆送出去，另一台不用等筆離開螢幕就看得到。
+- PDF 翻頁會先在背景畫好上一頁和下一頁，翻頁時直接貼上。
+- 實際延遲取決於網路，到 Firebase 新加坡機房通常在 0.1–0.3 秒。
 
 ## 本機測試
 

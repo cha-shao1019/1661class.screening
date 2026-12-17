@@ -20,8 +20,16 @@ export function fileList(st) {
   return Object.entries(st.files || {}).map(([id, f]) => ({ id, ...f })).sort((a, b) => (a.added || 0) - (b.added || 0));
 }
 
+/** 別台裝置正在寫、還沒放開的筆跡 */
+export function liveFor(st, fileId, page, myCid) {
+  return Object.entries(st.live || {})
+    .filter(([k, v]) => k !== myCid && v && v.fileId === fileId && v.page === page && v.s)
+    .map(([, v]) => v.s);
+}
+
 export function makeSession(room, getState) {
   const mine = [];
+  const cid = uid();
   const here = slot => {
     const st = getState();
     const c = st[slot] || {};
@@ -29,12 +37,19 @@ export function makeSession(room, getState) {
   };
   const self = {
     room,
+    cid,
+    live(s, slot = 'current') {
+      if (!s) { room.update({ [`live/${cid}`]: null }); return; }
+      const { fileId, page } = here(slot);
+      if (!fileId) return;
+      room.update({ [`live/${cid}`]: { fileId, page, s: JSON.parse(JSON.stringify(s)) } });
+    },
     commit(s, slot = 'current') {
       const { fileId, page } = here(slot);
       if (!fileId) return;
       const path = `strokes/${fileId}/${pk(page)}/${s.id}`;
       mine.push(path);
-      room.update({ [path]: JSON.parse(JSON.stringify(s)) });
+      room.update({ [path]: JSON.parse(JSON.stringify(s)), [`live/${cid}`]: null });
     },
     erase(ids, slot = 'current') {
       const { fileId, page } = here(slot);

@@ -9,11 +9,23 @@
     },
     "aliases": {
       ".read": true,
-      "$alias": { ".write": true, ".validate": "newData.isString() && newData.val().matches(/^[0-9]{6}$/)" }
+      "$alias": {
+        ".write": true,
+        ".validate": "newData.isString() && newData.val().matches(/^[0-9]{6}$/)"
+      }
     },
     "archive": {
       ".read": false,
-      "$id": { ".write": "!data.exists() && newData.hasChildren(['name', 'pdf', 'at'])" }
+      "$id": {
+        ".write": "!data.exists() && newData.hasChildren(['name', 'pdf', 'at'])"
+      }
+    },
+    "blobs": {
+      "$id": {
+        ".read": true,
+        ".write": true,
+        ".validate": "$id.matches(/^[0-9]{6}_[a-z0-9]+$/)"
+      }
     }
   }
 }
