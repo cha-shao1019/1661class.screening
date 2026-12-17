@@ -7,6 +7,7 @@ import { toolOptions, enableLongPressTips, watchPen, bindPageKeys, tapHandler } 
 import { checkFile, ACCEPT } from './files.js';
 import { makeSession, currentFile, fileAt, strokesFor, fileList, pk } from './session.js';
 import { Pane } from './pane.js';
+import { CastSender, canShareScreen, snapshotFile } from './cast.js';
 
 const $ = id => document.getElementById(id);
 const code = new URLSearchParams(location.search).get('room');
@@ -45,11 +46,17 @@ const TOOLS = [
   ['split', 'act', 'split', '並排'], ['board', 'act', 'board', '白板頁'], ['blackout', 'act', 'black', '黑屏'],
   ['download', 'act', 'download', '下載筆記']
 ];
+/** 分享螢幕的按鈕：沒在分享時一顆，分享中多一顆「截圖寫筆記」或「繼續分享」 */
+function tools() {
+  const list = [['cast', 'act', 'cast', '分享螢幕'], ...TOOLS];
+  if (S.cast && sender.live) list.splice(1, 0, S.cast.state === 'paused' ? ['play', 'act', 'resume', '繼續分享'] : ['snap', 'act', 'snap', '截圖寫筆記']);
+  return list;
+}
 let optsOpen = false;
 function renderTools() {
   const blk = !!(S.control && S.control.blackout);
-  $('toolGrid').innerHTML = TOOLS.map(([ic, type, val, label]) => {
-    const on = type === 'tool' ? (pen.tool || '') === val : (val === 'black' && blk) || (val === 'split' && !!S.side);
+  $('toolGrid').innerHTML = tools().map(([ic, type, val, label]) => {
+    const on = type === 'tool' ? (pen.tool || '') === val : (val === 'black' && blk) || (val === 'split' && !!S.side) || (val === 'cast' && sender.live);
     return `<button type="button" data-${type}="${val}" aria-pressed="${on}">${icon(ic, 26)}<span>${label}</span></button>`;
   }).join('');
   const box = $('toolOpts');
@@ -65,6 +72,8 @@ $('toolGrid').addEventListener('click', e => {
     const same = pen.tool === t;
     pen.tool = t;
     syncPen();
+    // 分享螢幕中拿起筆：先截圖，在截圖上寫
+    if ((t === 'pen' || t === 'hl') && sender.live && S.cast && S.cast.state === 'live') snapshot();
     optsOpen = (t === 'pen' || t === 'hl') && !(same && optsOpen);
     renderTools();
     return;
@@ -78,6 +87,9 @@ $('toolGrid').addEventListener('click', e => {
   if (a === 'board') session.addBoard(S.side ? focus : 'current');
   if (a === 'black') session.toggleBlackout();
   if (a === 'download') downloadNotes();
+  if (a === 'cast') toggleCast();
+  if (a === 'snap') snapshot();
+  if (a === 'resume') session.resumeCast();
 });
 enableLongPressTips(document);
 
@@ -160,6 +172,12 @@ $('fileList').addEventListener('click', e => {
 /* ---------- 同步 ---------- */
 function render(st) {
   S = st;
+  // 分享螢幕：自己在分享就把房間資訊交給連線程式；房間說在分享、但這頁不是分享者（例如重新整理過），就把它清掉
+  if (sender.live) sender.handle(st);
+  else if (st.cast && room && !cleared) { cleared = true; room.update({ cast: null, rtc: null }); }
+  const casting = !!(sender.live && st.cast && st.cast.state === 'live');
+  $('castVideo').hidden = !casting;
+  if (casting && $('castVideo').srcObject !== sender.stream) $('castVideo').srcObject = sender.stream;
   const split = !!(currentFile(st) && st.side);
   if (!split) focus = 'current';
   $('panes').classList.toggle('split', split);
@@ -182,10 +200,35 @@ function render(st) {
   // 對方寫字時每 0.05 秒就會更新一次，清單和工具沒變就不重畫，免得打斷正在拖的滑桿
   const fsig = JSON.stringify([fileList(st).map(x => [x.id, x.name, x.kind]), st.current && st.current.fileId, st.side && st.side.fileId]);
   if (fsig !== lastFiles) { lastFiles = fsig; renderFiles(); }
-  const tsig = JSON.stringify([!!(st.control && st.control.blackout), !!st.side]);
+  const tsig = JSON.stringify([!!(st.control && st.control.blackout), !!st.side, st.cast ? st.cast.state : null, sender.live]);
   if (tsig !== lastTools) { lastTools = tsig; renderTools(); }
 }
-let lastFiles, lastTools;
+let lastFiles, lastTools, cleared = false;
+
+/* ---------- 分享螢幕（電腦） ---------- */
+const sender = new CastSender({ update: u => room.update(u), onDisconnectRemove: p => room.onDisconnectRemove(p) }, {
+  onEnd: () => { sender.stop(); toast('已停止分享螢幕'); render(S); }
+});
+async function toggleCast() {
+  if (sender.live) { sender.stop(); render(S); return; }
+  if (!canShareScreen()) { toast('手機和平板的瀏覽器不能分享螢幕，請用電腦的 Chrome 或 Edge', 6000); return; }
+  try {
+    await sender.start();
+    toast('開始分享螢幕');
+  } catch (err) {
+    if (err && err.name !== 'NotAllowedError') toast('沒辦法分享螢幕：' + err.message, 6000);
+  }
+  render(S);
+}
+async function snapshot() {
+  try {
+    toast('截圖中…', 30000);
+    const file = await snapshotFile($('castVideo'));
+    const url = await room.upload(file);
+    session.addSnapshot(file, url);
+    toast('已截圖，寫完按「繼續分享」');
+  } catch (err) { toast('截圖失敗：' + err.message, 6000); }
+}
 
 openRoom(code, render).then(r => {
   room = r;
@@ -300,6 +343,7 @@ $('endDlg').addEventListener('close', async () => {
     } catch (err) { toast('產生 QR code 失敗：' + err.message, 6000); }
   }
   for (const f of fileList(S)) room.removeBlob(f.url);
-  await room.update({ share, live: null, current: null, side: null, media: null, control: null, files: null, strokes: null, notes: null, 'meta/presenter': null });
+  if (sender.live) sender.stop();
+  await room.update({ share, cast: null, rtc: null, live: null, current: null, side: null, media: null, control: null, files: null, strokes: null, notes: null, 'meta/presenter': null });
   location.href = 'index.html';
 });

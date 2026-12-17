@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { toolOptions, enableLongPressTips, watchPen, bindPageKeys, tapHandler } from './ui.js';
 import { makeSession, currentFile } from './session.js';
 import { Pane } from './pane.js';
+import { CastReceiver, snapshotFile } from './cast.js';
 
 const $ = id => document.getElementById(id);
 
@@ -88,6 +89,9 @@ function openPop(kind) {
     const blk = !!(S.control && S.control.blackout);
     pop.innerHTML = `<div class="grid">
       <button type="button" data-m="split" aria-pressed="${!!S.side}">${icon('split', 30)}並排</button>
+      ${S.cast ? (S.cast.state === 'paused'
+        ? `<button type="button" data-m="resume">${icon('play', 30)}繼續分享</button>`
+        : `<button type="button" data-m="snap">${icon('snap', 30)}截圖寫筆記</button>`) : ''}
       <button type="button" data-m="fit">${icon('fitpage', 30)}整頁</button>
       <button type="button" data-m="board">${icon('board', 30)}白板頁</button>
       <button type="button" data-m="clear">${icon('trash', 30)}清除本頁</button>
@@ -103,6 +107,8 @@ function openPop(kind) {
 }
 
 function more(m) {
+  if (m === 'snap') { snapshot(); openPop(null); return; }
+  if (m === 'resume') session.resumeCast();
   if (m === 'split') session.toggleSplit();
   if (m === 'fit') paneOf(focus).fitPage();
   if (m === 'board') session.addBoard(S.side ? focus : 'current');
@@ -130,6 +136,8 @@ dock.addEventListener('click', e => {
     const same = pen.tool === tool;
     pen.tool = tool;
     syncPen();
+    // 分享螢幕中拿起筆：先截圖，在截圖上寫
+    if ((tool === 'pen' || tool === 'hl') && S.cast && S.cast.state === 'live') snapshot();
     const hasOpts = tool === 'pen' || tool === 'hl';
     openPop(hasOpts && !(same && popKind === 'opts') ? 'opts' : null);
   }
@@ -179,19 +187,41 @@ function showShare(sh) {
 $('qrClose').onclick = stopShare;
 if (mode === 'cloud') sweepShares().catch(() => {});
 
+/* ---------- 分享螢幕：接收老師電腦的畫面 ---------- */
+let soundLocked = false;
+const receiver = new CastReceiver({ update: u => room.update(u) }, $('castVideo'), {
+  onNeedSound: () => { if (!soundLocked) { soundLocked = true; toast('點一下畫面開啟聲音', 5000); } }
+});
+document.addEventListener('pointerdown', () => {
+  const v = $('castVideo');
+  if (soundLocked && v.srcObject) { v.muted = false; v.play().catch(() => {}); soundLocked = false; }
+}, true);
+async function snapshot() {
+  try {
+    toast('截圖中…', 30000);
+    const file = await snapshotFile($('castVideo'));
+    const url = await room.upload(file);
+    session.addSnapshot(file, url);
+    toast('已截圖，可以開始寫');
+  } catch (err) { toast('截圖失敗：' + err.message, 6000); }
+}
+
 /* ---------- 同步 ---------- */
 let lastPresenter;
 function render(st) {
   S = st;
   const f = currentFile(st);
-  $('idle').hidden = !!f;
-  dock.hidden = !f;
-  if (!f && popKind) openPop(null);
+  if (room) receiver.handle(st);
+  const casting = !!(st.cast && st.cast.state === 'live');
+  $('castVideo').hidden = !casting;
+  $('idle').hidden = !!f || casting;
+  dock.hidden = !f && !casting;
+  if (!f && !casting && popKind) openPop(null);
   const split = !!(f && st.side);
   $('stage').classList.toggle('split', split);
   if (!split && focus !== 'current') setFocus('current');
   $('blackout').hidden = !(st.control && st.control.blackout);
-  showShare(f ? null : st.share);
+  showShare(f || casting ? null : st.share);
   panes[0].render(st);
   panes[1].render(split ? st : { ...st, side: null });
   const who = st.meta && st.meta.presenter;

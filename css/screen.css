@@ -17,6 +17,7 @@ body.screen { background: var(--paper); color: var(--ink); overflow: hidden; tou
 .sheet canvas.ink { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .sheet canvas.ink:not(.ink-live) { pointer-events: none; }
 
+.cast-layer { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; z-index: 5; }
 .blackout { position: fixed; inset: 0; background: #000; z-index: 20; }
 
 /* 待機：顯示代稱與連線編號 */

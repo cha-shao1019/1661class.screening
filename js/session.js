@@ -138,6 +138,19 @@ export function makeSession(room, getState) {
       else self.addBoard('side');
       return true;
     },
+    /** 分享螢幕時截圖：把截圖當成一張圖片頁放上去，畫面先停在這張 */
+    addSnapshot(file, url) {
+      const id = uid();
+      room.update({
+        [`files/${id}`]: { name: file.name, kind: 'image', url, size: file.size, pages: 1, added: Date.now() },
+        current: { fileId: id, page: 0 },
+        'view/current': null,
+        'cast/state': 'paused'
+      });
+    },
+    resumeCast() {
+      room.update({ 'cast/state': 'live' });
+    },
     toggleBlackout() {
       const st = getState();
       room.update({ 'control/blackout': !(st.control && st.control.blackout) });
