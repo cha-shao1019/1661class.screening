@@ -1,4 +1,5 @@
-import { openRoom, newCode, registerAlias } from './channel.js';
+import { openRoom, newCode, registerAlias, removeShare, removeShareOnDisconnect, sweepShares, mode } from './channel.js';
+import { qrMatrix } from '../vendor/qrcode/qrcode.mjs';
 import { store, nowClass, classLabel, toast } from './store.js';
 import { icon } from './icons.js';
 import { toolOptions, enableLongPressTips, watchPen, bindPageKeys, tapHandler } from './ui.js';
@@ -23,7 +24,7 @@ let room;
 const session = makeSession({ update: u => room.update(u) }, () => S);
 
 /* ---------- 兩個畫面位置，共用一組筆 ---------- */
-const pen = { tool: null, color: '#F2994A', size: 5, dash: false, penOnly: store.get('penOnly', false) };
+const pen = { tool: null, color: '#F2994A', size: 5, alpha: 1, hlAlpha: 0.35, dash: false, penOnly: store.get('penOnly', false) };
 let focus = 'current';
 const setFocus = slot => {
   if (slot === focus) return;
@@ -136,6 +137,48 @@ dock.addEventListener('click', e => {
 $('stage').addEventListener('pointerdown', () => { if (popKind) openPop(null); });
 enableLongPressTips(dock);
 
+/* ---------- 下課後的 QR code ---------- */
+let shareId = null, shareTimer;
+function qrSvg(text) {
+  const m = qrMatrix(text);
+  const n = m.length, q = 2;
+  let d = '';
+  m.forEach((row, y) => row.forEach((on, x) => { if (on) d += `M${x + q} ${y + q}h1v1h-1z`; }));
+  $('qrSvg').setAttribute('viewBox', `0 0 ${n + q * 2} ${n + q * 2}`);
+  $('qrSvg').innerHTML = `<path d="${d}" fill="#1C1D1F" shape-rendering="crispEdges"/>`;
+}
+function stopShare() {
+  const id = shareId;
+  shareId = null;
+  clearInterval(shareTimer);
+  $('shareQr').hidden = true;
+  if (id) { removeShare(id).catch(() => {}); room.update({ share: null }); }
+}
+function showShare(sh) {
+  if (!sh || !sh.id) { if (shareId) { shareId = null; clearInterval(shareTimer); $('shareQr').hidden = true; } return; }
+  if (sh.id === shareId) return;
+  shareId = sh.id;
+  const url = new URL('get.html?f=' + sh.id, location.href).href;
+  qrSvg(url);
+  $('qrName').textContent = sh.name || '';
+  $('shareQr').hidden = false;
+  if (!sh.expires) {
+    $('qrTime').textContent = '這台屏幕關閉前都能下載';
+    removeShareOnDisconnect(code, sh.id).catch(() => {});
+  } else {
+    const tick = () => {
+      const left = Math.max(0, sh.expires - Date.now());
+      $('qrTime').textContent = `還可以下載 ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
+      if (!left) stopShare();
+    };
+    tick();
+    clearInterval(shareTimer);
+    shareTimer = setInterval(tick, 1000);
+  }
+}
+$('qrClose').onclick = stopShare;
+if (mode === 'cloud') sweepShares().catch(() => {});
+
 /* ---------- 同步 ---------- */
 let lastPresenter;
 function render(st) {
@@ -148,6 +191,7 @@ function render(st) {
   $('stage').classList.toggle('split', split);
   if (!split && focus !== 'current') setFocus('current');
   $('blackout').hidden = !(st.control && st.control.blackout);
+  showShare(f ? null : st.share);
   panes[0].render(st);
   panes[1].render(split ? st : { ...st, side: null });
   const who = st.meta && st.meta.presenter;

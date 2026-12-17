@@ -57,9 +57,18 @@
 </aside>
 
 <dialog id="endDlg">
-  <form method="dialog">
+  <form method="dialog" novalidate>
     <h2>結束這堂課的放映？</h2>
     <p id="endInfo"></p>
+    <div class="share">
+      <label class="switch"><input type="checkbox" id="shareOn">給學生掃 QR code 下載筆記</label>
+      <div class="share-opts" id="shareOpts" hidden>
+        <label class="radio"><input type="radio" name="shareFor" value="min" checked>
+          <input type="number" id="shareMin" value="10" min="1" max="240" inputmode="numeric" aria-label="分鐘數">分鐘後失效</label>
+        <label class="radio"><input type="radio" name="shareFor" value="screen">直到放映端關閉</label>
+        <label class="radio"><input type="checkbox" id="shareAll">連沒寫筆記的頁面一起給</label>
+      </div>
+    </div>
     <div class="dlg-actions">
       <button value="cancel" class="ghost">繼續上課</button>
       <button value="end" class="ghost">結束，不下載</button>

@@ -26,6 +26,13 @@
         ".write": true,
         ".validate": "$id.matches(/^[0-9]{6}_[a-z0-9]+$/)"
       }
+    },
+    "shares": {
+      ".read": true,
+      "$id": {
+        ".write": true,
+        ".validate": "$id.matches(/^[0-9]{6}_[a-z0-9]+$/)"
+      }
     }
   }
 }

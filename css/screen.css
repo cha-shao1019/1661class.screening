@@ -85,3 +85,14 @@ body.screen { background: var(--paper); color: var(--ink); overflow: hidden; tou
 }
 .grid button:hover, .grid a:hover { background: rgba(43, 42, 39, 0.11); }
 .grid [aria-pressed="true"] { background: var(--ink); color: #F6F2EA; }
+
+/* 下課後給學生掃的 QR code */
+.share-qr { position: fixed; inset: 0; z-index: 15; background: var(--paper); display: flex; align-items: center; justify-content: center; gap: 6vw; padding: 6vh 8vw; flex-wrap: wrap; }
+.qr-box { background: #fff; padding: 2.4vh; border-radius: 6px; box-shadow: 0 10px 30px rgba(60, 48, 30, .12); }
+.qr-box svg { display: block; width: min(62vh, 80vw); height: min(62vh, 80vw); }
+.qr-text { display: flex; flex-direction: column; gap: 1.6vh; max-width: 30em; }
+.qr-text p { margin: 0; }
+.qr-title { font: 700 clamp(28px, 4vw, 60px)/1.25 var(--kai); }
+.qr-name { font-size: clamp(15px, 1.4vw, 22px); color: var(--ink-mute); word-break: break-all; }
+.qr-time { font: 700 clamp(22px, 2.6vw, 40px) var(--kai); font-variant-numeric: tabular-nums; color: var(--ink); }
+.qr-text .set-btn { align-self: flex-start; margin-top: 2vh; color: var(--ink); }

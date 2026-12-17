@@ -8,7 +8,7 @@ export function drawStroke(ctx, s, w, h) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.strokeStyle = s.color;
-  ctx.globalAlpha = s.tool === 'hl' ? 0.35 : 1;
+  ctx.globalAlpha = s.alpha != null ? s.alpha : (s.tool === 'hl' ? 0.35 : 1);
   ctx.lineWidth = Math.max(1, s.size * w / 1000);
   if (s.dash) ctx.setLineDash([ctx.lineWidth * 2.2, ctx.lineWidth * 1.8]);
   const X = i => p[i] * w, Y = i => p[i + 1] * h;
@@ -95,6 +95,8 @@ export class Ink {
     this.hidden = new Set();
     this.color = '#F2994A';
     this.size = 5;
+    this.alpha = 1;
+    this.hlAlpha = 0.35;
     this.penOnly = false;
     this.w = this.h = 1;
     this.d = 1;
@@ -221,6 +223,7 @@ export class Ink {
       pts: []
     };
     if (this.tool === 'pen' && this.dash) this.cur.dash = true;
+    if (this.tool === 'pen' || this.tool === 'hl') this.cur.alpha = this.tool === 'hl' ? this.hlAlpha : this.alpha;
     this.erased = new Set();
     this.holdRef = null;
     this.#add(e);

@@ -1,4 +1,4 @@
-import { openRoom, saveArchive, mode } from './channel.js';
+import { openRoom, saveArchive, mode, shareNotes, sweepShares } from './channel.js';
 import { store, uid, nowClass, classLabel, toast } from './store.js';
 import { renderPageCanvas } from './viewer.js';
 import { drawStroke } from './ink.js';
@@ -22,7 +22,7 @@ let room;
 const session = makeSession({ update: u => room.update(u) }, () => S);
 
 /* ---------- 即時畫面：兩個位置，共用一組筆 ---------- */
-const pen = { tool: null, color: '#F2994A', size: 5, dash: false, penOnly: store.get('penOnly', false) };
+const pen = { tool: null, color: '#F2994A', size: 5, alpha: 1, hlAlpha: 0.35, dash: false, penOnly: store.get('penOnly', false) };
 let focus = 'current';
 function setFocus(slot) {
   if (slot === focus) return;
@@ -194,15 +194,18 @@ openRoom(code, render).then(r => {
 }).catch(err => toast('連線失敗：' + err.message, 6000));
 
 /* ---------- 匯出筆記、結束放映 ---------- */
-async function buildNotesPdf() {
+/** all＝true 時，PDF、圖片、白板的每一頁都放進去（有沒有筆記都一樣） */
+async function buildNotesPdf(all = false) {
   const { PDFDocument } = await import('../vendor/pdf-lib/pdf-lib.esm.min.js');
   const out = await PDFDocument.create();
   for (const f of fileList(S)) {
     const byPage = (S.strokes && S.strokes[f.id]) || {};
-    const pages = Object.keys(byPage).map(k => +k.slice(1)).sort((a, b) => a - b);
+    let pages = Object.keys(byPage).map(k => +k.slice(1));
+    if (all && ['pdf', 'image', 'board'].includes(f.kind)) pages = pages.concat(Array.from({ length: f.kind === 'image' ? 1 : f.pages || 1 }, (_, i) => i));
+    pages = [...new Set(pages)].sort((a, b) => a - b);
     for (const p of pages) {
       const strokes = strokesFor(S, f.id, p);
-      if (!strokes.length) continue;
+      if (!strokes.length && !all) continue;
       let c;
       try { c = await renderPageCanvas(f, p); } catch { continue; }
       const ctx = c.getContext('2d');
@@ -250,8 +253,13 @@ $('endBtn').onclick = () => {
   $('endInfo').textContent = mode === 'cloud'
     ? '有筆記的頁面會整理成一份 PDF，送到總電腦的「課堂筆記」資料夾。總電腦關機時會先放在雲端，開機後再存進去。'
     : '有筆記的頁面會整理成一份 PDF。目前是單機示範模式，不會送到總電腦。';
+  $('shareOn').checked = false;
+  $('shareOpts').hidden = true;
   $('endDlg').showModal();
 };
+$('shareOn').onchange = () => { $('shareOpts').hidden = !$('shareOn').checked; };
+$('shareMin').onfocus = () => { document.querySelector('[name=shareFor][value=min]').checked = true; };
+sweepShares().catch(() => {});
 $('endDlg').addEventListener('close', async () => {
   const v = $('endDlg').returnValue;
   if (v !== 'end' && v !== 'download') return;
@@ -266,7 +274,23 @@ $('endDlg').addEventListener('close', async () => {
       if (v !== 'download') save(bytes, notesName());
     }
   }
+  // 給學生下載：在放映端顯示 QR code
+  let share = null;
+  if ($('shareOn').checked) {
+    const minutes = document.querySelector('[name=shareFor]:checked').value === 'min' ? Math.max(1, Math.min(240, +$('shareMin').value || 10)) : null;
+    try {
+      const forStudents = $('shareAll').checked ? await buildNotesPdf(true) : bytes;
+      if (!forStudents) toast('這堂課沒有筆記，沒有產生 QR code', 5000);
+      else if (mode !== 'cloud') toast('單機示範模式不能讓學生下載', 5000);
+      else {
+        toast('正在準備 QR code…', 60000);
+        const name = notesName();
+        const id = await shareNotes(code, forStudents, name, minutes, p => toast(`正在準備 QR code　${Math.round(p * 100)}%`, 60000));
+        share = { id, name, expires: minutes ? Date.now() + minutes * 60000 : null };
+      }
+    } catch (err) { toast('產生 QR code 失敗：' + err.message, 6000); }
+  }
   for (const f of fileList(S)) room.removeBlob(f.url);
-  await room.update({ live: null, current: null, side: null, media: null, control: null, files: null, strokes: null, notes: null, 'meta/presenter': null });
+  await room.update({ share, live: null, current: null, side: null, media: null, control: null, files: null, strokes: null, notes: null, 'meta/presenter': null });
   location.href = 'index.html';
 });

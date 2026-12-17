@@ -33,7 +33,7 @@ export class Pane {
 
   /** 讓兩個畫面用同一組筆的設定 */
   setPen(pen) {
-    Object.assign(this.ink, { color: pen.color, size: pen.size, dash: pen.dash, penOnly: pen.penOnly });
+    Object.assign(this.ink, { color: pen.color, size: pen.size, dash: pen.dash, penOnly: pen.penOnly, alpha: pen.alpha, hlAlpha: pen.hlAlpha });
     this.ink.setTool(pen.tool);
   }
 

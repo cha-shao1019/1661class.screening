@@ -89,6 +89,8 @@ export function toolOptions(ink, onChange = () => {}) {
   let picking = false;
   let hsv = hexToHsv(ink.color);
   const line = dash => `<svg width="44" height="12" viewBox="0 0 44 12" aria-hidden="true"><path d="M3 6h38" stroke="currentColor" stroke-width="3" stroke-linecap="round"${dash ? ' stroke-dasharray="6 6"' : ''}/></svg>`;
+  const aKey = () => (ink.tool === 'hl' ? 'hlAlpha' : 'alpha');
+  const alpha = () => (ink[aKey()] != null ? ink[aKey()] : 1);
   const dotSize = () => Math.max(4, Math.min(44, (ink.tool === 'hl' ? ink.size * 3.5 : ink.size) * 1.4));
 
   function render() {
@@ -105,8 +107,12 @@ export function toolOptions(ink, onChange = () => {}) {
         <div class="pick-row"><span class="pick-prev"></span><button type="button" class="pick-ok">用這個顏色</button></div>
       </div>` : ''}
       <div class="size">
-        <span class="size-dot"><span style="width:${dotSize()}px;height:${dotSize()}px;background:${ink.color};opacity:${ink.tool === 'hl' ? 0.45 : 1}"></span></span>
+        <span class="size-dot"><span style="width:${dotSize()}px;height:${dotSize()}px;background:${ink.color};opacity:${alpha()}"></span></span>
         <input type="range" min="1" max="30" step="1" value="${ink.size}" aria-label="粗細">
+      </div>
+      <div class="size">
+        <span class="alpha-chip" aria-hidden="true"><span style="background:${ink.color};opacity:${alpha()}"></span></span>
+        <input type="range" class="alpha" min="10" max="100" step="5" value="${Math.round(alpha() * 100)}" aria-label="透明度">
       </div>
       ${ink.tool === 'pen' ? `<div class="dash">
         <button type="button" data-dash="0" aria-pressed="${!ink.dash}" aria-label="實線">${line(false)}</button>
@@ -126,13 +132,21 @@ export function toolOptions(ink, onChange = () => {}) {
         hk.style.left = hsv[0] / 360 * 100 + '%'; hk.style.background = `hsl(${hsv[0]} 100% 50%)`;
         el.querySelector('.pick-prev').style.background = hex;
         el.querySelector('.size-dot span').style.background = hex;
+        el.querySelector('.alpha-chip span').style.background = hex;
       };
       drag(sv, (x, y) => { hsv[1] = x; hsv[2] = 1 - y; paint(); });
       drag(hue, x => { hsv[0] = Math.min(359.9, x * 360); paint(); });
       el.querySelector('.pick-ok').onclick = () => { pushColor(ink.color); picking = false; render(); onChange(); };
       paint();
     }
-    const range = el.querySelector('input[type=range]');
+    const ar = el.querySelector('input.alpha');
+    ar.oninput = () => {
+      ink[aKey()] = +ar.value / 100;
+      el.querySelector('.alpha-chip span').style.opacity = alpha();
+      el.querySelector('.size-dot span').style.opacity = alpha();
+    };
+    ar.onchange = onChange;
+    const range = el.querySelector('input[type=range]:not(.alpha)');
     range.oninput = () => {
       ink.size = +range.value;
       const s = el.querySelector('.size-dot span');

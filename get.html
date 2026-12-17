@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="author" content="鴨到餃">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F2994A">
+<title>下載筆記 · 浪達投影</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/base.css">
+<style>
+body.get { min-height: 100dvh; background: var(--orange); color: var(--orange-ink); display: flex; flex-direction: column; padding: 24px 22px 32px; }
+.get .logo { display: inline-flex; align-items: center; gap: 10px; font: 700 20px var(--kai); }
+.get main { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; max-width: 520px; }
+.get h1 { margin: 0; font: 700 clamp(48px, 15vw, 96px)/1.05 var(--kai); }
+.get p { margin: 0; font-size: 16px; line-height: 1.6; }
+.get .name { word-break: break-all; opacity: .8; }
+.get .dl { margin-top: 18px; height: 60px; border-radius: 4px; border: 0; background: var(--orange-ink); color: #F4F1EA; font-size: 19px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; }
+.get .dl[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+</style>
+</head>
+<body class="get">
+<span class="logo"><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true"><path d="M2 8.5c5-4 10-5.5 15-3.2s10 2.2 15-2.8" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></svg>浪達投影</span>
+<main>
+  <h1 id="title">筆記</h1>
+  <p class="name" id="name">讀取中…</p>
+  <p id="info"></p>
+  <a class="dl" id="dl" href="#" aria-disabled="true" hidden>下載 PDF</a>
+</main>
+<script type="module" src="js/get.js"></script>
+</body>
+</html>

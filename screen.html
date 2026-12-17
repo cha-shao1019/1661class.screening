@@ -27,6 +27,16 @@
   <span class="idle-logo"><svg width="30" height="11" viewBox="0 0 34 12" aria-hidden="true"><path d="M2 8.5c5-4 10-5.5 15-3.2s10 2.2 15-2.8" fill="none" stroke="#F2994A" stroke-width="3.6" stroke-linecap="round"/></svg>浪達投影</span>
 </section>
 
+<section class="share-qr" id="shareQr" hidden>
+  <div class="qr-box"><svg id="qrSvg" role="img" aria-label="下載筆記的 QR code"></svg></div>
+  <div class="qr-text">
+    <p class="qr-title">掃描下載這堂課的筆記</p>
+    <p class="qr-name" id="qrName"></p>
+    <p class="qr-time" id="qrTime"></p>
+    <button type="button" class="set-btn" id="qrClose">關閉並停止下載</button>
+  </div>
+</section>
+
 <div class="blackout" id="blackout" hidden></div>
 
 <nav class="dock" id="dock" aria-label="筆記工具" hidden></nav>

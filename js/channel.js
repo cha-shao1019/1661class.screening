@@ -48,21 +48,70 @@ function b64(buf) {
   return btoa(s);
 }
 
-async function uploadToDb(f, code, file, onProgress) {
-  const id = `${code}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const blobId = code => `${code}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+async function uploadToDb(f, code, file, onProgress, id = blobId(code), extra = {}) {
   const n = Math.ceil(file.size / CHUNK);
   for (let i = 0; i < n; i++) {
     const part = await file.slice(i * CHUNK, (i + 1) * CHUNK).arrayBuffer();
     await f.db.set(f.db.ref(f.database, `blobs/${id}/c${i}`), b64(part));
     onProgress && onProgress((i + 1) / n);
   }
-  await f.db.set(f.db.ref(f.database, `blobs/${id}/meta`), { type: file.type || 'application/octet-stream', n, size: file.size });
+  await f.db.set(f.db.ref(f.database, `blobs/${id}/meta`), { type: file.type || 'application/octet-stream', n, size: file.size, ...extra });
   return 'rtdb:' + id;
 }
 
 async function removeBlob(f, url) {
   if (!String(url).startsWith('rtdb:')) return;
   await f.db.remove(f.db.ref(f.database, 'blobs/' + url.slice(5)));
+}
+
+/* ---------- 給學生下載的筆記（QR code） ---------- */
+/**
+ * 把筆記 PDF 放上去給學生下載。minutes 為數字＝幾分鐘後失效；null＝直到放映端關閉。
+ * 回傳分享代號；示範模式回傳 null。
+ */
+export async function shareNotes(code, bytes, name, minutes, onProgress) {
+  if (mode !== 'cloud') return null;
+  if (bytes.length > SMALL) throw new Error('筆記超過 8 MB，沒辦法產生 QR code');
+  const f = await firebase();
+  const id = blobId(code);
+  const expires = minutes ? Date.now() + minutes * 60000 : null;
+  const file = new File([bytes], name, { type: 'application/pdf' });
+  await uploadToDb(f, code, file, onProgress, id, { name, expires, untilScreen: !minutes });
+  await f.db.set(f.db.ref(f.database, 'shares/' + id), { expires, untilScreen: !minutes });
+  return id;
+}
+
+/** 放映端關閉時自動刪掉（只用在「直到放映端關閉」） */
+export async function removeShareOnDisconnect(code, id) {
+  if (mode !== 'cloud') return;
+  const f = await firebase();
+  for (const path of ['blobs/' + id, 'shares/' + id, `rooms/${code}/share`]) f.db.onDisconnect(f.db.ref(f.database, path)).remove();
+}
+
+export async function removeShare(id) {
+  if (mode !== 'cloud' || !id) return;
+  const f = await firebase();
+  await Promise.all([f.db.remove(f.db.ref(f.database, 'blobs/' + id)), f.db.remove(f.db.ref(f.database, 'shares/' + id))]);
+}
+
+/** 清掉已經過期的分享（每次打開放映端或投影端時順手做） */
+export async function sweepShares() {
+  if (mode !== 'cloud') return;
+  const f = await firebase();
+  const all = (await f.db.get(f.db.ref(f.database, 'shares'))).val() || {};
+  const now = Date.now();
+  await Promise.all(Object.entries(all).filter(([, v]) => v && v.expires && v.expires < now).map(([id]) => removeShare(id)));
+}
+
+/** 學生的下載頁用：取得分享資訊；失效回傳 null */
+export async function shareInfo(id) {
+  if (!/^[0-9]{6}_[a-z0-9]+$/.test(id || '')) return null;
+  const f = await firebase();
+  const meta = (await f.db.get(f.db.ref(f.database, `blobs/${id}/meta`))).val();
+  if (!meta || (meta.expires && meta.expires < Date.now())) return null;
+  return meta;
 }
 
 const resolved = new Map();
