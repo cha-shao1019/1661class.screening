@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>投影端 · 粉筆橋</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/present.css">
+</head>
+<body class="present">
+<header class="bar">
+  <a class="brand" href="index.html">粉筆橋</a>
+  <p class="room"><span class="live" aria-hidden="true"></span><b id="screenName">屏幕</b><span id="roomCode" class="code"></span></p>
+  <p class="now" id="classNow"></p>
+  <button type="button" class="end" id="endBtn">結束放映</button>
+</header>
+
+<main class="desk">
+  <div class="preview" id="preview">
+    <p class="empty" id="empty">從右邊加入這堂課的檔案，就會開始放映</p>
+  </div>
+  <div class="nav">
+    <button type="button" class="nav-btn" id="prevBtn" aria-label="上一頁">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+    <p class="page" id="pageLabel" aria-live="polite"></p>
+    <button type="button" class="nav-btn nav-next" id="nextBtn" aria-label="下一頁">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
+    <input type="range" id="pageRange" min="1" max="1" value="1" aria-label="跳到第幾頁">
+  </div>
+  <label class="notes">
+    <span>備註</span>
+    <textarea id="notes" rows="3" placeholder="這一頁要提醒自己的話，只有你看得到"></textarea>
+  </label>
+</main>
+
+<aside class="tray">
+  <section class="files">
+    <div class="tray-head">
+      <h2>檔案</h2>
+      <label class="add">加入檔案<input type="file" id="fileInput" multiple></label>
+    </div>
+    <ul id="fileList"></ul>
+  </section>
+  <section class="tools">
+    <h2>工具</h2>
+    <div class="tool-grid" id="toolGrid"></div>
+    <div class="tool-opts" id="toolOpts" hidden></div>
+  </section>
+</aside>
+
+<dialog id="endDlg">
+  <form method="dialog">
+    <h2>結束這堂課的放映？</h2>
+    <p id="endInfo"></p>
+    <div class="dlg-actions">
+      <button value="cancel" class="ghost">繼續上課</button>
+      <button value="end" class="ghost">結束，不下載</button>
+      <button value="download" class="primary">下載筆記並結束</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="js/present.js"></script>
+</body>
+</html>

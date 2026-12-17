@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>設定 · 粉筆橋</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/home.css">
+</head>
+<body class="settings">
+<header class="top">
+  <a class="brand" href="index.html">粉筆橋</a>
+  <span class="saved" id="saved" aria-live="polite"></span>
+</header>
+<main class="wrap">
+  <h1>設定</h1>
+
+  <section class="set">
+    <div><h2>這台裝置</h2><p class="why">代稱會顯示在屏幕上，老師也能直接輸入代稱連線。</p></div>
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <label class="field">代稱<input type="text" id="alias" maxlength="30" placeholder="例如 三年二班大屏"></label>
+      <div class="field">屏幕連線編號<span class="bigcode" id="code"></span></div>
+    </div>
+  </section>
+
+  <section class="set">
+    <div><h2>課表</h2><p class="why">只有屏幕需要填。待機畫面會顯示現在的節次，筆記檔名也會帶上科目。</p></div>
+    <div class="sched"><table><thead><tr><th>時間</th><th></th><th>一</th><th>二</th><th>三</th><th>四</th><th>五</th></tr></thead><tbody id="sched"></tbody></table></div>
+  </section>
+
+  <section class="set">
+    <div><h2>電子筆</h2><p class="why">網頁沒辦法替你配對藍牙筆，請先在系統設定裡配對。第一次用筆寫字時，畫面上會跳出「偵測到電子筆」。</p></div>
+    <div><label class="switch"><input type="checkbox" id="penOnly">只用筆寫字，手指負責捲動和點按</label></div>
+  </section>
+
+  <section class="set">
+    <div><h2>筆記存檔</h2><p class="why">結束放映時，有筆記的頁面會整理成 PDF。</p></div>
+    <div class="field">總電腦上的存放位置
+      <span class="mono-path">DESKTOP-4VHAGPM › 桌面 › 課堂筆記</span>
+      <span>需要在總電腦執行一次 agent 資料夾裡的小程式，說明在 README。</span>
+    </div>
+  </section>
+</main>
+<script type="module" src="js/settings.js"></script>
+</body>
+</html>

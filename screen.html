@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>屏幕 · 粉筆橋</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/screen.css">
+</head>
+<body class="screen">
+<main class="stage" id="stage" aria-label="放映畫面"></main>
+
+<section class="idle" id="idle">
+  <p class="idle-name" id="idleName">這台屏幕</p>
+  <p class="idle-class" id="idleClass"></p>
+  <p class="idle-code" id="idleCode" aria-label="連線編號"></p>
+  <p class="idle-hint">在老師的裝置輸入這組號碼</p>
+  <div class="idle-actions">
+    <button type="button" id="idleFs">全螢幕</button>
+    <a href="settings.html">設定</a>
+  </div>
+</section>
+
+<div class="blackout" id="blackout" hidden></div>
+
+<nav class="dock" id="dock" aria-label="筆記工具" hidden></nav>
+<div class="pop" id="pop" hidden></div>
+
+<script type="module" src="js/screen.js"></script>
+</body>
+</html>

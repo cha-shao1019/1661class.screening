@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>粉筆橋</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/home.css">
+</head>
+<body class="home">
+<header class="top">
+  <span class="brand">粉筆橋</span>
+  <a href="settings.html" class="top-link">設定</a>
+</header>
+
+<main class="wrap">
+  <h1>這台裝置要做什麼？</h1>
+
+  <div class="roles">
+    <button type="button" class="role" id="rolePresent" aria-expanded="false" aria-controls="pair">
+      <span class="role-title">投影</span>
+      <span class="role-desc">老師的電腦或手機。放檔案、翻頁、在旁邊看大屏畫面、一起寫筆記。</span>
+    </button>
+    <a class="role" href="screen.html">
+      <span class="role-title">放映</span>
+      <span class="role-desc">教室大屏。全螢幕顯示檔案，直接用手或電子筆在檔案上寫。</span>
+    </a>
+  </div>
+
+  <form class="pair" id="pair" hidden>
+    <label for="codeInput">輸入屏幕的連線編號或代稱</label>
+    <div class="pair-row">
+      <input id="codeInput" inputmode="text" autocomplete="off" placeholder="例如 482913 或 三年二班" required>
+      <button type="submit">連線</button>
+    </div>
+    <p class="pair-error" id="pairError" role="alert"></p>
+    <ul class="recent" id="recent"></ul>
+  </form>
+</main>
+
+<footer class="mode" id="modeNote" hidden>目前是單機示範：同一個瀏覽器的分頁之間會同步。填好 js/config.js 的 Firebase 設定後，任何裝置都能連線。</footer>
+
+<script type="module" src="js/home.js"></script>
+</body>
+</html>

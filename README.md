@@ -1,0 +1,74 @@
+# 粉筆橋：課堂跨裝置投屏
+
+老師的電腦或手機當「投影端」，教室大屏當「放映端」。檔案在兩邊同步顯示，筆記寫在檔案上（不是寫在螢幕上），翻頁、縮放都不會跑掉；下課時整理成 PDF。
+
+純靜態網站，不需要建置，直接部署到 Vercel 就能用。
+
+## 頁面
+
+| 網址 | 用途 |
+|---|---|
+| `/` | 選擇這台裝置要「投影」還是「放映」，投影端輸入連線編號或代稱 |
+| `/screen` | 放映端。待機時顯示代稱和 6 碼連線編號；開始後全螢幕顯示檔案，右下角一顆按鈕展開工具 |
+| `/present?room=123456` | 投影端。左邊是大屏的即時畫面、翻頁、備註；右邊是檔案和工具 |
+| `/settings` | 裝置代稱、課表、只用筆寫字、筆記存放位置 |
+
+## 支援的檔案
+
+PDF、PNG、JPG、GIF、WebP、MP4、MOV、WebM、MP3、M4A、WAV、HTML。
+PowerPoint 請先「另存新檔 › PDF」再上傳（瀏覽器沒辦法直接打開 .pptx）。
+
+上傳前會做快速檢查：副檔名白名單、檔頭和副檔名是否一致、300 MB 上限。HTML 在沙盒 iframe 裡執行，碰不到網站本身的資料。這不是防毒掃描。
+
+## 兩種模式
+
+**單機示範（預設）**：`js/config.js` 留空時，只有同一台電腦、同一個瀏覽器的分頁會互相同步。開兩個分頁就能測試。
+
+**雲端模式**：填好 Firebase 設定後，任何裝置只要能上網、打開這個網站、輸入連線編號就能同步，不需要在同一個 Wi-Fi。
+
+### 開啟雲端模式
+
+1. 到 [Firebase 主控台](https://console.firebase.google.com/) 建立專案，加入一個「網頁應用程式」。
+2. 啟用 **Realtime Database**（地區選新加坡 `asia-southeast1` 比較近），把 `database.rules.json` 的內容貼到「規則」。
+3. 要上傳檔案的話，啟用 **Storage**。Storage 現在需要把專案升級成 Blaze（隨用隨付）方案才能用，不過免費額度仍然保留，一個班級的用量通常不會超過。
+4. 把 SDK 設定貼進 `js/config.js` 的 `firebaseConfig`。
+5. push 到 GitHub，Vercel 會自動重新部署。
+
+> 目前的資料庫規則讓知道連線編號的人都能讀寫該房間。上課用足夠，但不適合放敏感資料。之後可以加上 Firebase 匿名登入再收緊規則。
+
+## 本機測試
+
+```bash
+python3 -m http.server 8000
+# 打開 http://localhost:8000/screen.html 和 http://localhost:8000/
+```
+
+## 筆記存到總電腦（DESKTOP-4VHAGPM）
+
+網頁不能直接寫進某台電腦的資料夾，所以總電腦上要跑一個小程式，負責把雲端待存區的筆記取回來：
+
+1. 總電腦安裝 [Node.js](https://nodejs.org/)（18 以上）。
+2. 在 Firebase 主控台 › 專案設定 › 服務帳戶 › 資料庫密鑰，複製密鑰。
+3. 在命令提示字元執行：
+
+```bat
+set DB_URL=https://你的專案-default-rtdb.asia-southeast1.firebasedatabase.app
+set DB_AUTH=剛剛複製的資料庫密鑰
+node agent\save-notes.mjs
+```
+
+筆記會存到 `桌面\課堂筆記`（可用 `OUT_DIR` 改位置）。總電腦關機時，筆記會先留在雲端，開機執行小程式後再補存。要開機自動執行，可以把上面三行存成 `.bat` 放進「啟動」資料夾。
+
+## 檔案結構
+
+```
+index.html  screen.html  present.html  settings.html
+css/   base.css（共用）、screen.css、present.css、home.css
+js/    channel.js  連線層（Firebase 或 BroadcastChannel）
+       session.js  筆跡、翻頁、白板頁、黑屏
+       ink.js      批註層（座標以檔案頁面為基準）
+       viewer.js   顯示 PDF／圖片／影音／HTML，並匯出筆記頁面
+       files.js    上傳前檢查
+agent/save-notes.mjs   總電腦上的存檔小程式
+vendor/   pdf.js（Apache-2.0）、pdf-lib（MIT）
+```

@@ -1,0 +1,19 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".validate": "$code.matches(/^[0-9]{6}$/)",
+        ".read": true,
+        ".write": true
+      }
+    },
+    "aliases": {
+      ".read": true,
+      "$alias": { ".write": true, ".validate": "newData.isString() && newData.val().matches(/^[0-9]{6}$/)" }
+    },
+    "archive": {
+      ".read": false,
+      "$id": { ".write": "!data.exists() && newData.hasChildren(['name', 'pdf', 'at'])" }
+    }
+  }
+}
