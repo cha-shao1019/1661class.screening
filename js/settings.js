@@ -44,3 +44,35 @@ tb.addEventListener('change', e => {
   store.set('schedule', s);
   flash();
 });
+
+/* 電子筆測試區：顯示收到的是筆、手指還是滑鼠，以及筆的壓力 */
+const pad = $('pad');
+const KIND = { pen: '電子筆', touch: '手指', mouse: '滑鼠' };
+let drawing = false, last = null;
+function fit() {
+  const r = pad.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+  pad.width = r.width * d; pad.height = r.height * d;
+  pad.getContext('2d').setTransform(d, 0, 0, d, 0, 0);
+}
+fit();
+new ResizeObserver(fit).observe(pad);
+pad.addEventListener('pointerdown', e => {
+  drawing = true; last = [e.offsetX, e.offsetY];
+  try { pad.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
+  $('padHint').hidden = true;
+  const isPen = e.pointerType === 'pen';
+  $('padResult').className = 'pad-result' + (isPen ? ' ok' : '');
+  $('padResult').textContent = isPen
+    ? `收到電子筆，壓力 ${e.pressure.toFixed(2)}，可以正常使用`
+    : `收到的是${KIND[e.pointerType] || e.pointerType}。如果你用的是筆，這個瀏覽器沒把它當成筆，試試 Chrome 或三星網際網路`;
+});
+pad.addEventListener('pointermove', e => {
+  if (!drawing) return;
+  const ctx = pad.getContext('2d');
+  ctx.strokeStyle = '#F2994A'; ctx.lineCap = 'round';
+  ctx.lineWidth = e.pointerType === 'pen' ? 1 + e.pressure * 6 : 3;
+  ctx.beginPath(); ctx.moveTo(...last); ctx.lineTo(e.offsetX, e.offsetY); ctx.stroke();
+  last = [e.offsetX, e.offsetY];
+  if (e.pointerType === 'pen') $('padResult').textContent = `收到電子筆，壓力 ${e.pressure.toFixed(2)}，可以正常使用`;
+});
+for (const ev of ['pointerup', 'pointercancel']) pad.addEventListener(ev, () => { drawing = false; });

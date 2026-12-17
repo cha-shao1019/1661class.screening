@@ -3,7 +3,7 @@ import { store, uid, nowClass, classLabel, toast } from './store.js';
 import { renderPageCanvas } from './viewer.js';
 import { drawStroke } from './ink.js';
 import { icon } from './icons.js';
-import { toolOptions, enableLongPressTips } from './ui.js';
+import { toolOptions, enableLongPressTips, watchPen } from './ui.js';
 import { checkFile, ACCEPT } from './files.js';
 import { makeSession, currentFile, fileAt, strokesFor, fileList, pk } from './session.js';
 import { Pane } from './pane.js';
@@ -30,8 +30,9 @@ function setFocus(slot) {
   render(S);
 }
 const panes = ['current', 'side'].map(slot => new Pane($('panes'), slot, {
-  session, muted: true, onFocus: setFocus, onPen: () => toast('偵測到電子筆')
+  session, muted: true, onFocus: setFocus
 }));
+watchPen();
 const syncPen = () => panes.forEach(p => p.setPen(pen));
 syncPen();
 

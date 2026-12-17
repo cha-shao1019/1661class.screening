@@ -1,7 +1,7 @@
 import { openRoom, newCode, registerAlias } from './channel.js';
 import { store, nowClass, classLabel, toast } from './store.js';
 import { icon } from './icons.js';
-import { toolOptions, enableLongPressTips } from './ui.js';
+import { toolOptions, enableLongPressTips, watchPen } from './ui.js';
 import { makeSession, currentFile } from './session.js';
 import { Pane } from './pane.js';
 
@@ -31,8 +31,9 @@ const setFocus = slot => {
   for (const p of panes) p.el.classList.toggle('focus', p.slot === focus);
 };
 const panes = ['current', 'side'].map(slot => new Pane($('stage'), slot, {
-  session, onFocus: setFocus, onPen: () => toast('偵測到電子筆')
+  session, onFocus: setFocus
 }));
+watchPen();
 panes[0].el.classList.add('focus');
 const syncPen = () => panes.forEach(p => p.setPen(pen));
 syncPen();

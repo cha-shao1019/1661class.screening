@@ -2,8 +2,9 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<meta name="author" content="鴨到餃">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>設定 · 粉筆橋</title>
+<title>設定 · 浪達投影</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,8 +14,8 @@
 </head>
 <body class="settings">
 <header class="top">
-  <a class="brand" href="index.html">粉筆橋</a>
-  <span class="saved" id="saved" aria-live="polite"></span>
+  <a class="brand" href="index.html">浪達投影</a>
+  <span class="top-right"><span class="saved" id="saved" aria-live="polite"></span><a href="index.html" class="set-btn">回首頁</a></span>
 </header>
 <main class="wrap">
   <h1>設定</h1>
@@ -33,10 +34,18 @@
   </section>
 
   <section class="set">
-    <div><h2>電子筆</h2><p class="why">網頁沒辦法替你配對藍牙筆，請先在系統設定裡配對。第一次用筆寫字時，畫面上會跳出「偵測到電子筆」。</p></div>
-    <div><label class="switch"><input type="checkbox" id="penOnly">只用筆寫字，手指負責捲動和點按</label></div>
+    <div><h2>電子筆</h2><p class="why">S Pen 寫字不需要藍牙，筆尖碰到螢幕就能用。藍牙只管筆上的按鈕和隔空手勢，網頁收不到這部分。</p></div>
+    <div class="pen-test">
+      <div class="pad-wrap">
+        <canvas id="pad" aria-label="電子筆測試區"></canvas>
+        <p class="pad-hint" id="padHint">用筆在這裡畫一下</p>
+      </div>
+      <p class="pad-result" id="padResult" aria-live="polite">還沒收到</p>
+      <label class="switch"><input type="checkbox" id="penOnly">只用筆寫字，手指負責捲動和點按</label>
+    </div>
   </section>
 
+  <p class="credit">浪達投影　由鴨到餃製作</p>
 </main>
 <script type="module" src="js/settings.js"></script>
 </body>

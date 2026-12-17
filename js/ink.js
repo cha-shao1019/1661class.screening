@@ -91,7 +91,7 @@ export class Ink {
     if (e.pointerType === 'pen' && !this.sawPen) { this.sawPen = true; this.onPen && this.onPen(); }
     if (this.penOnly && e.pointerType === 'touch') return;
     e.preventDefault();
-    this.live.setPointerCapture(e.pointerId);
+    try { this.live.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
     this.cur = {
       id: uid(), tool: this.tool, color: this.color, ts: Date.now(),
       size: this.tool === 'hl' ? this.size * 3.5 : this.size,

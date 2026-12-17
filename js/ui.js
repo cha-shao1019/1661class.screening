@@ -1,5 +1,20 @@
 import { icon } from './icons.js';
-import { recentColors, pushColor } from './store.js';
+import { recentColors, pushColor, toast } from './store.js';
+
+/**
+ * 偵測電子筆（S Pen、Apple Pencil、Wacom…）。
+ * 網頁拿不到藍牙配對狀態，只能在筆第一次碰到螢幕時，從觸控事件的種類（pen）知道是筆。
+ * 寫字本身不靠藍牙，藍牙只負責筆上的按鈕和隔空手勢。
+ */
+export function watchPen(onPen) {
+  let seen = false;
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'pen' || seen) return;
+    seen = true;
+    toast('偵測到電子筆');
+    onPen && onPen(e);
+  }, true);
+}
 
 /** 長按（觸控）顯示名稱；滑鼠移上去時由 CSS 顯示 */
 export function enableLongPressTips(root = document) {

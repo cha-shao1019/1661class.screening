@@ -30,7 +30,7 @@ body.screen { background: var(--paper); color: var(--ink); overflow: hidden; tou
 .idle-hint { margin-top: 3.5vh !important; font-size: clamp(16px, 1.6vw, 26px); color: var(--ink-mute); }
 .idle-actions { display: flex; gap: 24px; align-items: center; margin-top: 5vh; }
 .idle-actions button { height: 52px; padding: 0 26px; border-radius: 4px; border: 1.5px solid var(--ink); background: transparent; font-size: 17px; }
-.idle-actions a { color: var(--ink-mute); font-size: 17px; }
+.idle-actions .set-btn { height: 52px; color: var(--ink); font-size: 17px; }
 
 /* 工具列：浮在檔案上，可收成一顆按鈕 */
 .dock {
