@@ -1,11 +1,12 @@
 import { openRoom, saveArchive, mode } from './channel.js';
 import { store, uid, nowClass, classLabel, toast } from './store.js';
-import { Viewer, renderPageCanvas } from './viewer.js';
-import { Ink, drawStroke } from './ink.js';
+import { renderPageCanvas } from './viewer.js';
+import { drawStroke } from './ink.js';
 import { icon } from './icons.js';
 import { toolOptions, enableLongPressTips } from './ui.js';
 import { checkFile, ACCEPT } from './files.js';
-import { makeSession, currentFile, strokesFor, fileList, pk } from './session.js';
+import { makeSession, currentFile, fileAt, strokesFor, fileList, pk } from './session.js';
+import { Pane } from './pane.js';
 
 const $ = id => document.getElementById(id);
 const code = new URLSearchParams(location.search).get('room');
@@ -20,73 +21,77 @@ let S = {};
 let room;
 const session = makeSession({ update: u => room.update(u) }, () => S);
 
-const viewer = new Viewer($('preview'), {
-  muted: true,
-  onLayout: (w, h) => ink.resize(w, h),
-  onPages: n => { const f = currentFile(S); if (f && f.pages !== n) room.update({ [`files/${f.id}/pages`]: n }); },
-  onMedia: m => session.media(m)
-});
-const ink = new Ink(viewer.sheet, {
-  onCommit: s => session.commit(s),
-  onErase: ids => session.erase(ids),
-  onPen: () => toast('偵測到電子筆')
-});
-ink.penOnly = store.get('penOnly', false);
+/* ---------- 即時畫面：兩個位置，共用一組筆 ---------- */
+const pen = { tool: null, color: '#F2994A', size: 5, dash: false, penOnly: store.get('penOnly', false) };
+let focus = 'current';
+function setFocus(slot) {
+  if (slot === focus) return;
+  focus = slot;
+  render(S);
+}
+const panes = ['current', 'side'].map(slot => new Pane($('panes'), slot, {
+  session, muted: true, onFocus: setFocus, onPen: () => toast('偵測到電子筆')
+}));
+const syncPen = () => panes.forEach(p => p.setPen(pen));
+syncPen();
 
 /* ---------- 工具（大圖示，點畫筆／螢光筆才展開第二層） ---------- */
 const TOOLS = [
   ['pointer', 'tool', '', '操作'], ['pen', 'tool', 'pen', '畫筆'], ['highlighter', 'tool', 'hl', '螢光筆'],
   ['eraser', 'tool', 'eraser', '橡皮擦'], ['undo', 'act', 'undo', '復原'], ['trash', 'act', 'clear', '清除本頁'],
-  ['board', 'act', 'board', '白板頁'], ['blackout', 'act', 'black', '黑屏'], ['download', 'act', 'download', '下載筆記']
+  ['split', 'act', 'split', '並排'], ['board', 'act', 'board', '白板頁'], ['blackout', 'act', 'black', '黑屏'],
+  ['download', 'act', 'download', '下載筆記']
 ];
 let optsOpen = false;
 function renderTools() {
   const blk = !!(S.control && S.control.blackout);
   $('toolGrid').innerHTML = TOOLS.map(([ic, type, val, label]) => {
-    const on = type === 'tool' ? (ink.tool || '') === val : (val === 'black' && blk);
+    const on = type === 'tool' ? (pen.tool || '') === val : (val === 'black' && blk) || (val === 'split' && !!S.side);
     return `<button type="button" data-${type}="${val}" aria-pressed="${on}">${icon(ic, 26)}<span>${label}</span></button>`;
   }).join('');
   const box = $('toolOpts');
   box.hidden = !optsOpen;
   box.innerHTML = '';
-  if (optsOpen) box.appendChild(toolOptions(ink, renderTools));
+  if (optsOpen) box.appendChild(toolOptions(pen, () => { syncPen(); renderTools(); }));
 }
 $('toolGrid').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if ('tool' in b.dataset) {
     const t = b.dataset.tool || null;
-    const same = ink.tool === t;
-    ink.setTool(t);
+    const same = pen.tool === t;
+    pen.tool = t;
+    syncPen();
     optsOpen = (t === 'pen' || t === 'hl') && !(same && optsOpen);
     renderTools();
     return;
   }
   const a = b.dataset.act;
   if (a === 'undo') session.undo();
-  if (a === 'clear') session.clear();
-  if (a === 'board') session.addBoard();
+  if (a === 'clear') session.clear(focus);
+  if (a === 'split') { if (!S.side) focus = 'side'; session.toggleSplit(); }
+  if (a === 'board') session.addBoard(S.side ? focus : 'current');
   if (a === 'black') session.toggleBlackout();
   if (a === 'download') downloadNotes();
 });
 enableLongPressTips(document);
 
-/* ---------- 翻頁 ---------- */
-$('prevBtn').onclick = () => session.go(-1);
-$('nextBtn').onclick = () => session.go(1);
-$('pageRange').onchange = e => { const f = currentFile(S); if (f) session.open(f.id, +e.target.value - 1); };
+/* ---------- 翻頁（跟著目前選取的那一邊） ---------- */
+$('prevBtn').onclick = () => session.go(-1, focus);
+$('nextBtn').onclick = () => session.go(1, focus);
+$('pageRange').onchange = e => { const f = fileAt(S, focus); if (f) session.open(f.id, +e.target.value - 1, focus); };
 document.addEventListener('keydown', e => {
   if (e.target.closest('textarea, input')) return;
-  if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); session.go(1); }
-  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); session.go(-1); }
+  if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); session.go(1, focus); }
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); session.go(-1, focus); }
 });
 
-/* ---------- 備註（只存在投影端看得到的位置） ---------- */
+/* ---------- 備註（只有投影端看得到） ---------- */
 let noteTimer;
 $('notes').addEventListener('input', () => {
-  const f = currentFile(S);
+  const f = fileAt(S, focus);
   if (!f) return;
-  const page = S.current.page || 0;
+  const page = S[focus].page || 0;
   const val = $('notes').value;
   clearTimeout(noteTimer);
   noteTimer = setTimeout(() => room.update({ [`notes/${f.id}/${pk(page)}`]: val || null }), 500);
@@ -116,26 +121,31 @@ $('fileInput').addEventListener('change', async e => {
 });
 
 function renderFiles() {
-  const cur = currentFile(S);
+  const cur = S.current && S.current.fileId;
+  const sid = S.side && S.side.fileId;
   const list = fileList(S);
   $('fileList').innerHTML = list.length ? list.map(f => `
-    <li class="${cur && cur.id === f.id ? 'on' : ''}">
+    <li class="${f.id === cur ? 'on' : ''}${f.id === sid ? ' on-side' : ''}">
       <button type="button" class="open" data-open="${f.id}">
-        <span class="kind">${KIND[f.kind] || ''}</span><span class="name"></span>
+        <span class="kind">${KIND[f.kind] || ''}</span><span class="name"></span>${f.id === sid ? '<span class="where">右</span>' : f.id === cur && sid ? '<span class="where">左</span>' : ''}
       </button>
-      <button type="button" class="del" data-del="${f.id}" aria-label="移除 ${f.kind === 'board' ? '白板' : '檔案'}">${icon('close', 18)}</button>
+      ${cur && f.id !== cur && f.id !== sid ? `<button type="button" class="row-act" data-side="${f.id}" aria-label="放在右邊並排" data-label="放在右邊並排" data-tip="top">${icon('split', 18)}</button>` : ''}
+      <button type="button" class="row-act del" data-del="${f.id}" aria-label="移除">${icon('close', 18)}</button>
     </li>`).join('') : '<li class="hint">PDF、圖片、影片、音訊、HTML 都可以。簡報請先另存成 PDF。</li>';
   // 檔名用 textContent 放進去，避免檔名裡的符號被當成 HTML
   $('fileList').querySelectorAll('[data-open]').forEach(b => { b.querySelector('.name').textContent = list.find(f => f.id === b.dataset.open).name; });
 }
 $('fileList').addEventListener('click', e => {
   const o = e.target.closest('[data-open]');
-  if (o) { session.open(o.dataset.open); return; }
+  if (o) { session.open(o.dataset.open, 0, S.side ? focus : 'current'); return; }
+  const s = e.target.closest('[data-side]');
+  if (s) { focus = 'side'; session.open(s.dataset.side, 0, 'side'); return; }
   const d = e.target.closest('[data-del]');
   if (d) {
     const id = d.dataset.del;
     const u = { [`files/${id}`]: null, [`strokes/${id}`]: null, [`notes/${id}`]: null };
-    if (S.current && S.current.fileId === id) u.current = null;
+    if (S.side && S.side.fileId === id) u.side = null;
+    if (S.current && S.current.fileId === id) { u.current = S.side || null; u.side = null; }
     room.update(u);
   }
 });
@@ -143,13 +153,18 @@ $('fileList').addEventListener('click', e => {
 /* ---------- 同步 ---------- */
 function render(st) {
   S = st;
-  const f = currentFile(st);
-  const page = (st.current && st.current.page) || 0;
-  $('empty').hidden = !!f;
-  viewer.show(f, page).then(() => { if (f && st.media && st.media.fileId === f.id) viewer.syncMedia(st.media); });
-  ink.setStrokes(f ? strokesFor(st, f.id, page) : []);
+  const split = !!(currentFile(st) && st.side);
+  if (!split) focus = 'current';
+  $('panes').classList.toggle('split', split);
+  panes[0].render(st);
+  panes[1].render(split ? st : { ...st, side: null });
+  for (const p of panes) p.el.classList.toggle('focus', p.slot === focus);
+
+  const f = fileAt(st, focus);
+  const page = (st[focus] && st[focus].page) || 0;
+  $('empty').hidden = !!currentFile(st);
   const pages = f ? f.pages || 1 : 1;
-  $('pageLabel').textContent = f ? `${page + 1} / ${pages}` : '';
+  $('pageLabel').textContent = f ? `${split ? (focus === 'side' ? '右 ' : '左 ') : ''}${page + 1} / ${pages}` : '';
   $('prevBtn').disabled = !f || page <= 0;
   $('nextBtn').disabled = !f || (page >= pages - 1 && f.kind !== 'board');
   $('pageRange').max = pages; $('pageRange').value = page + 1; $('pageRange').disabled = !f || pages < 2;
@@ -239,6 +254,6 @@ $('endDlg').addEventListener('close', async () => {
       if (v !== 'download') save(bytes, notesName());
     }
   }
-  await room.update({ current: null, media: null, control: null, files: null, strokes: null, notes: null, 'meta/presenter': null });
+  await room.update({ current: null, side: null, media: null, control: null, files: null, strokes: null, notes: null, 'meta/presenter': null });
   location.href = 'index.html';
 });

@@ -21,7 +21,10 @@ h2 { margin: 0; font-size: 15px; font-weight: 700; }
 /* 左：即時畫面、翻頁、備註 */
 .desk { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; min-height: 0; }
 .preview { position: relative; flex: 1; min-height: 0; margin: 20px 22px 0; }
-.preview .sheet { outline: 2px solid var(--orange); outline-offset: 5px; border-radius: 2px; }
+.panes { position: absolute; inset: 0; display: flex; gap: 22px; }
+.pane { position: relative; flex: 1 1 0; min-width: 0; }
+.preview .sheet { outline: 1px solid var(--line); outline-offset: 5px; }
+.preview .pane.focus .sheet { outline: 2px solid var(--orange); }
 .preview .media { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
 .preview .media-image { object-fit: contain; background: #fff; }
 .preview .media-video { background: #000; }
@@ -60,8 +63,12 @@ h2 { margin: 0; font-size: 15px; font-weight: 700; }
 #fileList .kind { flex: none; width: 30px; font-size: 12px; color: var(--mute); }
 #fileList .name { flex: 1; min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fileList li.on .name { color: var(--orange); font-weight: 500; }
-#fileList .del { width: 40px; height: 40px; margin-right: 8px; border: 0; background: transparent; color: var(--mute); border-radius: 4px; display: grid; place-items: center; opacity: 0; }
-#fileList li:hover .del, #fileList .del:focus-visible { opacity: 1; }
+#fileList .row-act { width: 40px; height: 40px; flex: none; border: 0; background: transparent; color: var(--mute); border-radius: 4px; display: grid; place-items: center; opacity: 0; }
+#fileList .row-act:hover { color: var(--chalk); background: var(--slate-3); }
+#fileList .del { margin-right: 8px; }
+#fileList li:hover .row-act, #fileList .row-act:focus-visible { opacity: 1; }
+#fileList .where { flex: none; font-size: 12px; color: var(--slate); background: var(--orange); border-radius: 3px; padding: 1px 6px; }
+#fileList li.on-side .name { color: var(--chalk); font-weight: 500; }
 #fileList .hint { padding: 16px 18px; font-size: 14px; color: var(--mute); line-height: 1.6; }
 
 .tools { flex: none; padding: 16px 14px 18px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; max-height: 62%; }
@@ -92,6 +99,7 @@ dialog p { color: var(--mute); line-height: 1.7; font-size: 15px; }
   .now { order: 5; width: 100%; }
   .desk { min-height: 0; }
   .preview { flex: none; aspect-ratio: 4 / 3; margin: 16px 16px 0; }
+  .preview:has(.panes.split) { aspect-ratio: 3 / 4; }
   .nav { padding: 14px 16px; }
   .notes { padding: 12px 16px; }
   .tray { border-left: 0; border-top: 1px solid var(--line); }
@@ -99,5 +107,6 @@ dialog p { color: var(--mute); line-height: 1.7; font-size: 15px; }
   .tool-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .tool-grid button { height: 68px; font-size: 12px; }
   #fileList { max-height: 50vh; }
-  #fileList .del { opacity: 1; }
+  #fileList .row-act { opacity: 1; }
+  .panes { flex-direction: column; gap: 12px; }
 }

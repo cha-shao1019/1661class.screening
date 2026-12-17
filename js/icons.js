@@ -20,6 +20,7 @@ const P = {
   stylus: '<path d="m14 4 6 6"/><path d="M17 7 7.5 16.5 4 20l3.5-3.5"/><path d="M3 21h4"/><path d="M14 10 10 6"/>',
   stop: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
   file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>',
+  split: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M12 4v16"/>',
   play: '<path d="M7 4v16l13-8z"/>'
 };
 
