@@ -74,6 +74,8 @@ $('toolGrid').addEventListener('click', e => {
     syncPen();
     // 分享螢幕中拿起筆：先截圖，在截圖上寫
     if ((t === 'pen' || t === 'hl') && sender.live && S.cast && S.cast.state === 'live') snapshot();
+    // 切回「操作」：寫完了，背景恢復成即時畫面（截圖連同筆記已經留在檔案裡）
+    if (!t && S.cast && S.cast.state === 'paused') session.resumeCast();
     optsOpen = (t === 'pen' || t === 'hl') && !(same && optsOpen);
     renderTools();
     return;
