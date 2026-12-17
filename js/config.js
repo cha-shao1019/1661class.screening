@@ -4,7 +4,15 @@
 //
 // 取得方式：Firebase 主控台 › 專案設定 › 一般 › 你的應用程式 › SDK 設定和配置（選「設定」）。
 // 需要啟用 Realtime Database；要上傳檔案還需要啟用 Storage。
-export const firebaseConfig = null;
+export const firebaseConfig = {
+  apiKey: 'AIzaSyD2fFqdw3WY-maRm2XihG5t3-cT-AEsYdI',
+  authDomain: 'loneduck-projection.firebaseapp.com',
+  databaseURL: 'https://loneduck-projection-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'loneduck-projection',
+  storageBucket: 'loneduck-projection.firebasestorage.app',
+  messagingSenderId: '853609250734',
+  appId: '1:853609250734:web:945f32a92be6b82c84523f'
+};
 /* 範例：
 export const firebaseConfig = {
   apiKey: '...',
