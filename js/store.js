@@ -19,14 +19,22 @@ export function pushColor(c) {
   return list;
 }
 
+const PERIODS = [['08:10', '09:00'], ['09:10', '10:00'], ['10:10', '11:00'], ['11:10', '12:00'],
+  ['13:10', '14:00'], ['14:10', '15:00'], ['15:10', '16:00'], ['16:10', '17:00'], ['17:10', '18:00']];
+
 export function defaultSchedule() {
-  return {
-    periods: [['08:10', '09:00'], ['09:10', '10:00'], ['10:10', '11:00'], ['11:10', '12:00'],
-              ['13:10', '14:00'], ['14:10', '15:00'], ['15:10', '16:00'], ['16:10', '17:00']],
-    subjects: Array.from({ length: 8 }, () => ['', '', '', '', ''])
-  };
+  return { periods: PERIODS.map(p => p.slice()), subjects: PERIODS.map(() => ['', '', '', '', '']) };
 }
-export function schedule() { return store.get('schedule', defaultSchedule()); }
+
+/** 課表（一天 9 節）。舊的 8 節課表會自動補上第 9 節 */
+export function schedule() {
+  const s = store.get('schedule', defaultSchedule());
+  while (s.periods.length < PERIODS.length) {
+    s.periods.push(PERIODS[s.periods.length].slice());
+    s.subjects.push(['', '', '', '', '']);
+  }
+  return s;
+}
 
 /** 依課表回傳現在的節次與科目；不在上課時間回傳 null */
 export function nowClass(d = new Date()) {

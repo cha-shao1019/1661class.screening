@@ -219,12 +219,21 @@ async function buildNotesPdf(all = false) {
   return out.getPageCount() ? out.save() : null;
 }
 
+/** 檔名：日期_時間_屏幕_節次_科目_第一份檔案，例如 2026-12-17_1032_三年二班大屏_第3節_地理_第三章講義.pdf */
+let notesNameCache = null;
 function notesName() {
+  if (notesNameCache) return notesNameCache;
   const d = new Date();
-  const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const two = n => String(n).padStart(2, '0');
+  const parts = [`${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, `${two(d.getHours())}${two(d.getMinutes())}`];
+  parts.push((S.meta && S.meta.screen && S.meta.screen.alias) || code);
   const c = nowClass();
-  const where = (S.meta && S.meta.screen && S.meta.screen.alias) || code;
-  return `${ymd}_${where}${c ? `_第${c.period}節${c.subject ? '_' + c.subject : ''}` : ''}.pdf`;
+  if (c) { parts.push(`第${c.period}節`); if (c.subject) parts.push(c.subject); }
+  const first = fileList(S).find(f => f.kind !== 'board');
+  if (first) parts.push(first.name.replace(/\.[^.]+$/, '').slice(0, 30));
+  notesNameCache = parts.map(p => String(p).replace(/[\\/:*?"<>|#&]+/g, ' ').trim()).filter(Boolean).join('_') + '.pdf';
+  setTimeout(() => { notesNameCache = null; }, 5000);
+  return notesNameCache;
 }
 
 function save(bytes, name) {
