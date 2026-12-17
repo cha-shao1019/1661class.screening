@@ -48,7 +48,8 @@ const TOOLS = [
 ];
 /** 分享螢幕的按鈕：沒在分享時一顆，分享中多一顆「截圖寫筆記」或「繼續分享」 */
 function tools() {
-  const list = [['cast', 'act', 'cast', '分享螢幕'], ...TOOLS];
+  // 手機、平板的瀏覽器不能分享螢幕，就不顯示這顆
+  const list = canShareScreen() ? [['cast', 'act', 'cast', '分享螢幕'], ...TOOLS] : [...TOOLS];
   if (S.cast && sender.live) list.splice(1, 0, S.cast.state === 'paused' ? ['play', 'act', 'resume', '繼續分享'] : ['snap', 'act', 'snap', '截圖寫筆記']);
   return list;
 }
