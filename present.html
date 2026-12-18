@@ -60,6 +60,23 @@
   </section>
 </aside>
 
+<dialog id="pptDlg">
+  <form method="dialog">
+    <h2>上傳 PowerPoint</h2>
+    <p id="pptName"></p>
+    <ul class="ppt-list">
+      <li>會交給總電腦用 PowerPoint 轉成 PDF，通常十幾秒，版面跟原檔一樣。</li>
+      <li>動畫和換場效果會變成靜態頁，隱藏的投影片不會出現。</li>
+      <li>每一頁的備忘稿會放進下方「備註」，只有你看得到，大屏不會顯示。</li>
+    </ul>
+    <label class="switch"><input type="checkbox" id="pptQuiet">下次不用再提醒</label>
+    <div class="dlg-actions">
+      <button value="cancel" class="ghost">取消</button>
+      <button value="ok" class="primary">上傳並轉檔</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="endDlg">
   <form method="dialog" novalidate>
     <h2>結束這堂課的放映？</h2>

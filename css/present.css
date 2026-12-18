@@ -88,6 +88,8 @@ dialog { border: 1px solid var(--line); border-radius: 6px; background: var(--sl
 dialog::backdrop { background: rgba(10, 11, 12, .55); }
 dialog h2 { font: 700 22px var(--kai); margin-bottom: 10px; }
 dialog p { color: var(--mute); line-height: 1.7; font-size: 15px; }
+.ppt-list { margin: 12px 0 18px; padding-left: 20px; color: var(--mute); line-height: 1.7; font-size: 15px; }
+.ppt-list li + li { margin-top: 6px; }
 .share { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
 .switch, .radio { display: flex; align-items: center; gap: 10px; font-size: 15px; cursor: pointer; }
 .switch input[type=checkbox], .radio input[type=radio], .radio input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--orange); }

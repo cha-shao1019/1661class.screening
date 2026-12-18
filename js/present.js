@@ -142,8 +142,26 @@ $('fileInput').addEventListener('change', async e => {
 });
 
 /** PowerPoint：上傳原始檔，交給總電腦用 PowerPoint 轉成 PDF，備忘稿會放進備註 */
+/** 上傳 PowerPoint 前先說明會發生什麼事；回傳 true 表示要繼續 */
+function confirmPpt(file) {
+  if (store.get('pptQuiet', false)) return Promise.resolve(true);
+  return new Promise(resolve => {
+    const dlg = $('pptDlg');
+    $('pptName').textContent = file.name;
+    $('pptQuiet').checked = false;
+    dlg.addEventListener('close', () => {
+      const ok = dlg.returnValue === 'ok';
+      if (ok && $('pptQuiet').checked) store.set('pptQuiet', true);
+      resolve(ok);
+    }, { once: true });
+    dlg.returnValue = '';
+    dlg.showModal();
+  });
+}
+
 async function uploadPpt(file) {
   if (mode !== 'cloud') { toast('單機示範模式不能轉 PowerPoint，請先另存成 PDF', 6000); return; }
+  if (!(await confirmPpt(file))) return;
   try {
     const age = await agentAge();
     if (age == null || age > 60000) {
