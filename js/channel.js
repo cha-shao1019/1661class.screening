@@ -114,6 +114,27 @@ export async function shareInfo(id) {
   return meta;
 }
 
+/* ---------- PowerPoint 轉檔：交給總電腦上的小程式 ---------- */
+/** 總電腦小程式多久以前回報過（毫秒）；從沒回報過或示範模式回傳 null */
+export async function agentAge() {
+  if (mode !== 'cloud') return null;
+  const f = await firebase();
+  const seen = (await f.db.get(f.db.ref(f.database, 'agent/seen'))).val();
+  return seen ? Date.now() - seen : null;
+}
+
+/** 把原始檔切段放上去（給小程式下載用），回傳 rtdb: 位址 */
+export async function uploadRaw(code, file, onProgress) {
+  const f = await firebase();
+  return uploadToDb(f, code, file, onProgress);
+}
+
+/** 排進待轉清單 */
+export async function queueConvert(job) {
+  const f = await firebase();
+  await f.db.set(f.db.push(f.db.ref(f.database, 'convert')), job);
+}
+
 const resolved = new Map();
 /** 把 rtdb: 開頭的檔案位址換成瀏覽器能打開的網址；其他網址原樣回傳 */
 export function resolveUrl(url) {

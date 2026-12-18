@@ -33,6 +33,16 @@
         ".write": true,
         ".validate": "$id.matches(/^[0-9]{6}_[a-z0-9]+$/)"
       }
+    },
+    "convert": {
+      ".read": false,
+      "$id": {
+        ".write": "!data.exists() && newData.hasChildren(['code', 'fid', 'src', 'name'])"
+      }
+    },
+    "agent": {
+      ".read": true,
+      ".write": false
     }
   }
 }

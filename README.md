@@ -18,7 +18,7 @@
 ## 支援的檔案
 
 PDF、PNG、JPG、GIF、WebP、MP4、MOV、WebM、MP3、M4A、WAV、HTML。
-PowerPoint 請先「另存新檔 › PDF」再上傳（瀏覽器沒辦法直接打開 .pptx）。
+PowerPoint（.ppt／.pptx）會交給總電腦用 PowerPoint 轉成 PDF，總電腦小程式要開著；沒開時請先另存成 PDF。
 
 上傳前會做快速檢查：副檔名白名單、檔頭和副檔名是否一致、300 MB 上限。HTML 在沙盒 iframe 裡執行，碰不到網站本身的資料。這不是防毒掃描。
 
@@ -63,21 +63,20 @@ python3 -m http.server 8000
 # 打開 http://localhost:8000/screen.html 和 http://localhost:8000/
 ```
 
-## 筆記存到總電腦（DESKTOP-4VHAGPM）
+## 總電腦小程式（DESKTOP-4VHAGPM）
 
-網頁不能直接寫進某台電腦的資料夾，所以總電腦上要跑一個小程式，負責把雲端待存區的筆記取回來：
+`agent` 資料夾裡的小程式負責兩件事，用 Windows 內建的 PowerShell 執行，不用另外安裝：
 
-1. 總電腦安裝 [Node.js](https://nodejs.org/)（18 以上）。
-2. 在 Firebase 主控台 › 專案設定 › 服務帳戶 › 資料庫密鑰，複製密鑰。
-3. 在命令提示字元執行：
+- **PowerPoint 轉檔**：老師在投影端上傳 .ppt／.pptx，小程式用 PowerPoint 本身轉成 PDF（版面跟原檔一樣），備忘稿會放進投影端的備註。不含隱藏投影片，動畫會變成靜態頁。
+- **存課堂筆記**：結束放映時送來的筆記 PDF，存到「桌面\課堂筆記」。
 
-```bat
-set DB_URL=https://你的專案-default-rtdb.asia-southeast1.firebasedatabase.app
-set DB_AUTH=剛剛複製的資料庫密鑰
-node agent\save-notes.mjs
-```
+使用方式：
 
-筆記會存到 `桌面\課堂筆記`（可用 `OUT_DIR` 改位置）。總電腦關機時，筆記會先留在雲端，開機執行小程式後再補存。要開機自動執行，可以把上面三行存成 `.bat` 放進「啟動」資料夾。
+1. 把 `agent` 資料夾放在總電腦上（需要裝 Microsoft PowerPoint）。
+2. 點兩下 `啟動.bat`。第一次會請你貼上 Firebase 的「資料庫密鑰」（Firebase 主控台 › 專案設定 › 服務帳戶 › 資料庫密鑰），之後會記在 `config.json`。
+3. 視窗開著就會一直工作。要開機自動執行，把 `啟動.bat` 的捷徑放進「啟動」資料夾（Win＋R 輸入 `shell:startup`）。
+
+小程式沒開時，投影端上傳 PowerPoint 會提示先另存成 PDF。`config.json` 裡有密鑰，不要上傳到 GitHub 或分享出去。
 
 ## 檔案結構
 
@@ -90,6 +89,6 @@ js/    channel.js  連線層（Firebase 或 BroadcastChannel）
        viewer.js   顯示 PDF／圖片／影音／HTML，並匯出筆記頁面
        files.js    上傳前檢查
        cast.js     分享螢幕（WebRTC）
-agent/save-notes.mjs   總電腦上的存檔小程式
+agent/      總電腦小程式（PowerPoint 轉檔、存課堂筆記）
 vendor/   pdf.js（Apache-2.0）、pdf-lib（MIT）、QR 編碼器（qrcode-terminal，Apache-2.0）
 ```

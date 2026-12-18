@@ -46,7 +46,7 @@ export class Viewer {
   }
 
   async show(file, page = 0) {
-    const key = file ? `${file.id}|${file.url}|${file.kind === 'pdf' ? page : 0}` : null;
+    const key = file ? `${file.id}|${file.kind}|${file.url}|${file.kind === 'pdf' ? page : 0}` : null;
     if (key === this.key) return;
     this.key = key;
     const t = ++this.token;
@@ -109,6 +109,12 @@ export class Viewer {
       this.ratio = 16 / 9;
       resolveUrl(file.url).then(u => fetch(u)).then(r => r.text()).then(s => { if (t === this.token) el.srcdoc = s; })
         .catch(() => { if (t === this.token) el.srcdoc = '<p style="font:16px sans-serif">HTML 讀取失敗</p>'; });
+    } else if (file.kind === 'converting') {
+      el = this.#note('PowerPoint 轉檔中，好了會自動出現…');
+      this.ratio = 16 / 9;
+    } else if (file.kind === 'error') {
+      el = this.#note('轉檔失敗：' + (file.error || '原因不明') + '。請先在 PowerPoint 另存成 PDF 再上傳。');
+      this.ratio = 16 / 9;
     } else if (file.kind === 'board') {
       el = document.createElement('div');
       this.ratio = 16 / 9;

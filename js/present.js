@@ -1,4 +1,4 @@
-import { openRoom, saveArchive, mode, shareNotes, sweepShares } from './channel.js';
+import { openRoom, saveArchive, mode, shareNotes, sweepShares, agentAge, uploadRaw, queueConvert } from './channel.js';
 import { store, uid, nowClass, classLabel, toast } from './store.js';
 import { renderPageCanvas } from './viewer.js';
 import { drawStroke } from './ink.js';
@@ -118,7 +118,7 @@ $('notes').addEventListener('input', () => {
 });
 
 /* ---------- 檔案 ---------- */
-const KIND = { pdf: 'PDF', image: '圖片', video: '影片', audio: '音訊', html: '網頁', board: '白板' };
+const KIND = { pdf: 'PDF', image: '圖片', video: '影片', audio: '音訊', html: '網頁', board: '白板', converting: '轉檔中', error: '失敗' };
 $('fileInput').accept = ACCEPT;
 $('fileInput').addEventListener('change', async e => {
   const list = [...e.target.files];
@@ -126,6 +126,7 @@ $('fileInput').addEventListener('change', async e => {
   for (const file of list) {
     const r = await checkFile(file);
     if (!r.ok) { toast(`${file.name}：${r.reason}`, 5000); continue; }
+    if (r.kind === 'pptx') { await uploadPpt(file); continue; }
     try {
       toast(`上傳中：${file.name}`, 60000);
       const url = await room.upload(file, p => toast(`上傳中：${file.name}　${Math.round(p * 100)}%`, 60000));
@@ -139,6 +140,28 @@ $('fileInput').addEventListener('change', async e => {
     }
   }
 });
+
+/** PowerPoint：上傳原始檔，交給總電腦用 PowerPoint 轉成 PDF，備忘稿會放進備註 */
+async function uploadPpt(file) {
+  if (mode !== 'cloud') { toast('單機示範模式不能轉 PowerPoint，請先另存成 PDF', 6000); return; }
+  try {
+    const age = await agentAge();
+    if (age == null || age > 60000) {
+      toast('總電腦沒有開著，或轉檔小程式沒啟動。請先把簡報另存成 PDF 再上傳', 8000);
+      return;
+    }
+    toast(`上傳中：${file.name}`, 60000);
+    const src = await uploadRaw(code, file, p => toast(`上傳中：${file.name}　${Math.round(p * 100)}%`, 60000));
+    const fid = uid();
+    const u = { [`files/${fid}`]: { name: file.name.replace(/\.pptx?$/i, '.pdf'), kind: 'converting', pages: 1, added: Date.now() } };
+    if (!currentFile(S)) u.current = { fileId: fid, page: 0 };
+    await room.update(u);
+    await queueConvert({ code, fid, src, name: file.name, at: Date.now() });
+    toast('已交給總電腦轉檔，通常十幾秒');
+  } catch (err) {
+    toast(`上傳失敗：${err.message}`, 6000);
+  }
+}
 
 function renderFiles() {
   const cur = S.current && S.current.fileId;
