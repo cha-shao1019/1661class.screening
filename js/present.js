@@ -1,6 +1,6 @@
-import { openRoom, saveArchive, mode, shareNotes, sweepShares, agentAge, uploadRaw, queueConvert } from './channel.js';
+import { openRoom, saveArchive, mode, shareNotes, sweepShares, agentAge, uploadRaw, queueConvert, queueExport, watchExport, resolveUrl } from './channel.js';
 import { store, uid, nowClass, classLabel, toast } from './store.js';
-import { renderPageCanvas } from './viewer.js';
+import { renderPageCanvas, loadPdf } from './viewer.js';
 import { drawStroke } from './ink.js';
 import { icon } from './icons.js';
 import { toolOptions, enableLongPressTips, watchPen, bindPageKeys, tapHandler } from './ui.js';
@@ -89,7 +89,7 @@ $('toolGrid').addEventListener('click', e => {
   if (a === 'split') { if (!S.side) focus = 'side'; session.toggleSplit(); }
   if (a === 'board') session.addBoard(S.side ? focus : 'current');
   if (a === 'black') session.toggleBlackout();
-  if (a === 'download') downloadNotes();
+  if (a === 'download') askDownload();
   if (a === 'cast') toggleCast();
   if (a === 'snap') snapshot();
   if (a === 'resume') session.resumeCast();
@@ -205,7 +205,7 @@ $('fileList').addEventListener('click', e => {
   if (d) {
     const id = d.dataset.del;
     const gone = S.files && S.files[id];
-    if (gone) room.removeBlob(gone.url);
+    if (gone) { room.removeBlob(gone.url); if (gone.pptSrc) room.removeBlob(gone.pptSrc); }
     const u = { [`files/${id}`]: null, [`strokes/${id}`]: null, [`notes/${id}`]: null };
     if (S.side && S.side.fileId === id) u.side = null;
     if (S.current && S.current.fileId === id) { u.current = S.side || null; u.side = null; }
@@ -339,6 +339,133 @@ async function downloadNotes() {
   toast('筆記已下載');
 }
 
+/* ---------- 下載成 PowerPoint ---------- */
+function askDownload() {
+  const dlg = $('dlDlg');
+  dlg.returnValue = '';
+  dlg.addEventListener('close', () => {
+    if (dlg.returnValue === 'pdf') downloadNotes();
+    if (dlg.returnValue === 'ppt') downloadPpt();
+  }, { once: true });
+  dlg.showModal();
+}
+
+function loadScript(src) {
+  return new Promise((ok, fail) => {
+    if (document.querySelector(`script[src="${src}"]`)) { ok(); return; }
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok; s.onerror = () => fail(new Error('載入失敗：' + src));
+    document.head.appendChild(s);
+  });
+}
+
+function saveBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+const inkPages = f => Object.keys((S.strokes && S.strokes[f.id]) || {}).map(k => +k.slice(1)).filter(p => strokesFor(S, f.id, p).length).sort((a, b) => a - b);
+const stem = name => String(name || '筆記').replace(/\.[^.]+$/, '');
+
+/** 只有筆跡、背景透明的一張圖（疊回原始簡報用） */
+async function overlayPng(f, page) {
+  const doc = await loadPdf(f.url);
+  const v = (await doc.getPage(page + 1)).getViewport({ scale: 1 });
+  const c = document.createElement('canvas');
+  c.width = 1920; c.height = Math.round(1920 * v.height / v.width);
+  const ctx = c.getContext('2d');
+  for (const s of strokesFor(S, f.id, page)) drawStroke(ctx, s, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/png'));
+}
+
+/** B：請總電腦把筆記疊回原本的簡報。成功回傳 true */
+async function exportViaDesktop(f) {
+  try {
+    toast(`總電腦正在把筆記放回「${stem(f.name)}」…`, 200000);
+    const overlays = {};
+    for (const p of inkPages(f)) {
+      const png = await overlayPng(f, p);
+      overlays['p' + p] = await uploadRaw(code, new File([png], `p${p}.png`, { type: 'image/png' }));
+    }
+    const id = await queueExport({ code, fid: f.id, src: f.pptSrc, name: stem(f.name), overlays, at: Date.now() });
+    const res = await new Promise(resolve => {
+      let off = null, done = false;
+      const finish = v => { if (done) return; done = true; clearTimeout(timer); if (off) off(); resolve(v); };
+      const timer = setTimeout(() => finish(null), 200000);
+      watchExport(id, v => { if (v && (v.status === 'done' || v.status === 'error')) finish(v); }).then(o => { off = o; if (done) o(); });
+    });
+    if (!res || res.status !== 'done') {
+      toast(res && res.error ? `總電腦處理失敗：${res.error}，改給圖片版` : '總電腦沒有回應，改給圖片版', 6000);
+      return false;
+    }
+    const blob = await (await fetch(await resolveUrl(res.url))).blob();
+    saveBlob(blob, res.name || stem(f.name) + '_上課筆記.pptx');
+    return true;
+  } catch (err) {
+    toast('總電腦處理失敗：' + err.message + '，改給圖片版', 6000);
+    return false;
+  }
+}
+
+/** A：在瀏覽器裡做圖片版 PowerPoint，每頁是畫面＋筆記，備忘稿也放進去 */
+async function buildPptxA(list) {
+  await loadScript('vendor/pptxgenjs/pptxgen.bundle.js');
+  const pptx = new window.PptxGenJS();
+  pptx.title = '上課筆記';
+  pptx.author = '浪達投影';
+  let W = 10, H = 5.625, laid = false;
+  for (const { f, all } of list) {
+    let pages = inkPages(f);
+    if (all) pages = Array.from({ length: f.kind === 'image' ? 1 : f.pages || 1 }, (_, i) => i);
+    for (const p of pages) {
+      let c;
+      try { c = await renderPageCanvas(f, p); } catch { continue; }
+      const ctx = c.getContext('2d');
+      for (const s of strokesFor(S, f.id, p)) drawStroke(ctx, s, c.width, c.height);
+      const r = c.width / c.height;
+      if (!laid) { H = +(W / r).toFixed(3); pptx.defineLayout({ name: 'LANGDA', width: W, height: H }); pptx.layout = 'LANGDA'; laid = true; }
+      let iw = W, ih = W / r;
+      if (ih > H) { ih = H; iw = H * r; }
+      const slide = pptx.addSlide();
+      slide.addImage({ data: c.toDataURL('image/jpeg', 0.88), x: (W - iw) / 2, y: (H - ih) / 2, w: iw, h: ih });
+      const note = S.notes && S.notes[f.id] && S.notes[f.id]['p' + p];
+      if (note) slide.addNotes(String(note));
+    }
+  }
+  if (!laid) return null;
+  return pptx.write({ outputType: 'blob' });
+}
+
+async function downloadPpt() {
+  try {
+    const files = fileList(S);
+    const fromPpt = files.filter(f => f.kind === 'pdf' && f.pptSrc);
+    let desktop = false;
+    if (fromPpt.length && mode === 'cloud') {
+      try { const age = await agentAge(); desktop = age != null && age < 60000; } catch { /* 略過 */ }
+    }
+    const forA = [];
+    let gotB = 0;
+    for (const f of fromPpt) {
+      if (desktop && await exportViaDesktop(f)) { gotB++; continue; }
+      forA.push({ f, all: true });
+    }
+    for (const f of files) if (!f.pptSrc && inkPages(f).length) forA.push({ f, all: false });
+    if (forA.length) {
+      toast('正在做成 PowerPoint…', 120000);
+      const blob = await buildPptxA(forA);
+      if (blob) saveBlob(blob, notesName().replace(/\.pdf$/, '.pptx'));
+    }
+    if (!gotB && !forA.length) { toast('這堂課還沒有任何筆記'); return; }
+    toast(fromPpt.length && !desktop ? 'PowerPoint 已下載（總電腦沒開，投影片是圖片版）' : 'PowerPoint 已下載');
+  } catch (err) {
+    toast('做成 PowerPoint 失敗：' + err.message, 6000);
+  }
+}
+
 function toBase64(bytes) {
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
@@ -361,7 +488,10 @@ $('endDlg').addEventListener('close', async () => {
   if (v !== 'end' && v !== 'download') return;
   let bytes = null;
   try { bytes = await buildNotesPdf(); } catch (err) { toast('整理筆記失敗：' + err.message, 6000); }
-  if (bytes && v === 'download') save(bytes, notesName());
+  if (v === 'download') {
+    if (document.querySelector('[name=endFmt]:checked').value === 'ppt') await downloadPpt();
+    else if (bytes) save(bytes, notesName());
+  }
   if (bytes && mode === 'cloud') {
     if (bytes.length < 9 * 1024 * 1024) {
       await saveArchive({ name: notesName(), pdf: toBase64(bytes), at: Date.now() }).catch(() => toast('送到總電腦失敗，請先下載保存', 6000));
@@ -386,7 +516,7 @@ $('endDlg').addEventListener('close', async () => {
       }
     } catch (err) { toast('產生 QR code 失敗：' + err.message, 6000); }
   }
-  for (const f of fileList(S)) room.removeBlob(f.url);
+  for (const f of fileList(S)) { room.removeBlob(f.url); if (f.pptSrc) room.removeBlob(f.pptSrc); }
   if (sender.live) sender.stop();
   await room.update({ share, cast: null, rtc: null, live: null, current: null, side: null, media: null, control: null, files: null, strokes: null, notes: null, 'meta/presenter': null });
   location.href = 'index.html';

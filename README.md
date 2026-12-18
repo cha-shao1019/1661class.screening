@@ -90,5 +90,5 @@ js/    channel.js  連線層（Firebase 或 BroadcastChannel）
        files.js    上傳前檢查
        cast.js     分享螢幕（WebRTC）
 agent/      總電腦小程式（PowerPoint 轉檔、存課堂筆記）
-vendor/   pdf.js（Apache-2.0）、pdf-lib（MIT）、QR 編碼器（qrcode-terminal，Apache-2.0）
+vendor/   pdf.js（Apache-2.0）、pdf-lib（MIT）、pptxgenjs（MIT）、QR 編碼器（qrcode-terminal，Apache-2.0）
 ```

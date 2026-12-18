@@ -135,6 +135,19 @@ export async function queueConvert(job) {
   await f.db.set(f.db.push(f.db.ref(f.database, 'convert')), job);
 }
 
+/** 下載成 PowerPoint：請總電腦把筆記疊回原始簡報。回傳工作代號 */
+export async function queueExport(job) {
+  const f = await firebase();
+  const r = f.db.push(f.db.ref(f.database, 'export'));
+  await f.db.set(r, job);
+  return r.key;
+}
+/** 看工作進度；回傳取消監看的函式 */
+export async function watchExport(id, cb) {
+  const f = await firebase();
+  return f.db.onValue(f.db.ref(f.database, 'export/' + id), s => cb(s.val()));
+}
+
 const resolved = new Map();
 /** 把 rtdb: 開頭的檔案位址換成瀏覽器能打開的網址；其他網址原樣回傳 */
 export function resolveUrl(url) {

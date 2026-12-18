@@ -43,6 +43,12 @@
     "agent": {
       ".read": true,
       ".write": false
+    },
+    "export": {
+      "$id": {
+        ".read": true,
+        ".write": "!data.exists() && newData.hasChildren(['code', 'fid', 'src'])"
+      }
     }
   }
 }

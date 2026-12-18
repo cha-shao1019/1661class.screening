@@ -60,6 +60,18 @@
   </section>
 </aside>
 
+<dialog id="dlDlg">
+  <form method="dialog">
+    <h2>下載這堂課的筆記</h2>
+    <p>PDF：每一頁連同筆記，方便列印。<br>PowerPoint：從簡報轉來的檔案，總電腦開著時會是原本那份簡報加上筆記，還能繼續編輯；沒開時是圖片版。</p>
+    <div class="dlg-actions">
+      <button value="cancel" class="ghost">取消</button>
+      <button value="pdf" class="ghost">PDF</button>
+      <button value="ppt" class="primary">PowerPoint</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="pptDlg">
   <form method="dialog">
     <h2>上傳 PowerPoint</h2>
@@ -89,6 +101,11 @@
         <label class="radio"><input type="radio" name="shareFor" value="screen">直到放映端關閉</label>
         <label class="radio"><input type="checkbox" id="shareAll">連沒寫筆記的頁面一起給</label>
       </div>
+    </div>
+    <div class="fmt">
+      <span>下載格式</span>
+      <label class="radio"><input type="radio" name="endFmt" value="pdf" checked>PDF</label>
+      <label class="radio"><input type="radio" name="endFmt" value="ppt">PowerPoint</label>
     </div>
     <div class="dlg-actions">
       <button value="cancel" class="ghost">繼續上課</button>
