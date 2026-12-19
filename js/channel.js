@@ -71,13 +71,14 @@ async function removeBlob(f, url) {
  * 把筆記 PDF 放上去給學生下載。minutes 為數字＝幾分鐘後失效；null＝直到放映端關閉。
  * 回傳分享代號；示範模式回傳 null。
  */
-export async function shareNotes(code, bytes, name, minutes, onProgress) {
+export async function shareNotes(code, data, name, minutes, onProgress, type = 'application/pdf') {
   if (mode !== 'cloud') return null;
-  if (bytes.length > SMALL) throw new Error('筆記超過 8 MB，沒辦法產生 QR code');
+  const size = data.size != null ? data.size : data.length;
+  if (size > 40 * 1024 * 1024) throw new Error('檔案超過 40 MB，沒辦法產生 QR code');
   const f = await firebase();
   const id = blobId(code);
   const expires = minutes ? Date.now() + minutes * 60000 : null;
-  const file = new File([bytes], name, { type: 'application/pdf' });
+  const file = new File([data], name, { type });
   await uploadToDb(f, code, file, onProgress, id, { name, expires, untilScreen: !minutes });
   await f.db.set(f.db.ref(f.database, 'shares/' + id), { expires, untilScreen: !minutes });
   return id;

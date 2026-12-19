@@ -399,14 +399,13 @@ async function exportViaDesktop(f) {
     });
     if (!res || res.status !== 'done') {
       toast(res && res.error ? `總電腦處理失敗：${res.error}，改給圖片版` : '總電腦沒有回應，改給圖片版', 6000);
-      return false;
+      return null;
     }
     const blob = await (await fetch(await resolveUrl(res.url))).blob();
-    saveBlob(blob, res.name || stem(f.name) + '_上課筆記.pptx');
-    return true;
+    return { blob, name: res.name || stem(f.name) + '_上課筆記.pptx' };
   } catch (err) {
     toast('總電腦處理失敗：' + err.message + '，改給圖片版', 6000);
-    return false;
+    return null;
   }
 }
 
@@ -439,30 +438,51 @@ async function buildPptxA(list) {
   return pptx.write({ outputType: 'blob' });
 }
 
+/** 做出這堂課的 PowerPoint，回傳 [{ blob, name }]；從簡報來的檔案優先用 B，不行就用 A */
+let lastPptNote = '';
+async function makePptOutputs() {
+  const files = fileList(S);
+  const fromPpt = files.filter(f => f.kind === 'pdf' && f.pptSrc);
+  let desktop = false;
+  if (fromPpt.length && mode === 'cloud') {
+    try { const age = await agentAge(); desktop = age != null && age < 60000; } catch { /* 略過 */ }
+  }
+  const outs = [], forA = [];
+  for (const f of fromPpt) {
+    const b = desktop ? await exportViaDesktop(f) : null;
+    if (b) outs.push(b); else forA.push({ f, all: true });
+  }
+  for (const f of files) if (!f.pptSrc && inkPages(f).length) forA.push({ f, all: false });
+  if (forA.length) {
+    toast('正在做成 PowerPoint…', 120000);
+    const blob = await buildPptxA(forA);
+    if (blob) outs.push({ blob, name: notesName().replace(/\.pdf$/, '.pptx') });
+  }
+  lastPptNote = fromPpt.length && !desktop ? '（總電腦沒開，投影片是圖片版）' : '';
+  return outs;
+}
+
+/** 給學生的只能是一個檔：剛好一份就用它，不然把全部做成一份圖片版 */
+async function oneStudentPpt(outs) {
+  if (outs.length === 1) return outs[0];
+  const files = fileList(S);
+  const list = files.filter(f => f.kind === 'pdf' && f.pptSrc).map(f => ({ f, all: true }))
+    .concat(files.filter(f => !f.pptSrc && inkPages(f).length).map(f => ({ f, all: false })));
+  if (!list.length) return null;
+  const blob = await buildPptxA(list);
+  return blob ? { blob, name: notesName().replace(/\.pdf$/, '.pptx') } : null;
+}
+
 async function downloadPpt() {
   try {
-    const files = fileList(S);
-    const fromPpt = files.filter(f => f.kind === 'pdf' && f.pptSrc);
-    let desktop = false;
-    if (fromPpt.length && mode === 'cloud') {
-      try { const age = await agentAge(); desktop = age != null && age < 60000; } catch { /* 略過 */ }
-    }
-    const forA = [];
-    let gotB = 0;
-    for (const f of fromPpt) {
-      if (desktop && await exportViaDesktop(f)) { gotB++; continue; }
-      forA.push({ f, all: true });
-    }
-    for (const f of files) if (!f.pptSrc && inkPages(f).length) forA.push({ f, all: false });
-    if (forA.length) {
-      toast('正在做成 PowerPoint…', 120000);
-      const blob = await buildPptxA(forA);
-      if (blob) saveBlob(blob, notesName().replace(/\.pdf$/, '.pptx'));
-    }
-    if (!gotB && !forA.length) { toast('這堂課還沒有任何筆記'); return; }
-    toast(fromPpt.length && !desktop ? 'PowerPoint 已下載（總電腦沒開，投影片是圖片版）' : 'PowerPoint 已下載');
+    const outs = await makePptOutputs();
+    if (!outs.length) { toast('這堂課還沒有任何筆記'); return []; }
+    for (const o of outs) saveBlob(o.blob, o.name);
+    toast('PowerPoint 已下載' + lastPptNote);
+    return outs;
   } catch (err) {
     toast('做成 PowerPoint 失敗：' + err.message, 6000);
+    return [];
   }
 }
 
@@ -488,8 +508,10 @@ $('endDlg').addEventListener('close', async () => {
   if (v !== 'end' && v !== 'download') return;
   let bytes = null;
   try { bytes = await buildNotesPdf(); } catch (err) { toast('整理筆記失敗：' + err.message, 6000); }
+  const fmt = document.querySelector('[name=endFmt]:checked').value;
+  let pptOuts = null;
   if (v === 'download') {
-    if (document.querySelector('[name=endFmt]:checked').value === 'ppt') await downloadPpt();
+    if (fmt === 'ppt') pptOuts = await downloadPpt();
     else if (bytes) save(bytes, notesName());
   }
   if (bytes && mode === 'cloud') {
@@ -505,13 +527,18 @@ $('endDlg').addEventListener('close', async () => {
   if ($('shareOn').checked) {
     const minutes = document.querySelector('[name=shareFor]:checked').value === 'min' ? Math.max(1, Math.min(240, +$('shareMin').value || 10)) : null;
     try {
-      const forStudents = $('shareAll').checked ? await buildNotesPdf(true) : bytes;
-      if (!forStudents) toast('這堂課沒有筆記，沒有產生 QR code', 5000);
-      else if (mode !== 'cloud') toast('單機示範模式不能讓學生下載', 5000);
+      // 學生拿到的格式跟老師選的一樣
+      let forStudents = null, name = notesName(), type = 'application/pdf';
+      if (mode !== 'cloud') { /* 下面提示 */ }
+      else if (fmt === 'ppt') {
+        const one = await oneStudentPpt(pptOuts || await makePptOutputs());
+        if (one) { forStudents = one.blob; name = one.name; type = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'; }
+      } else forStudents = $('shareAll').checked ? await buildNotesPdf(true) : bytes;
+      if (mode !== 'cloud') toast('單機示範模式不能讓學生下載', 5000);
+      else if (!forStudents) toast('這堂課沒有筆記，沒有產生 QR code', 5000);
       else {
         toast('正在準備 QR code…', 60000);
-        const name = notesName();
-        const id = await shareNotes(code, forStudents, name, minutes, p => toast(`正在準備 QR code　${Math.round(p * 100)}%`, 60000));
+        const id = await shareNotes(code, forStudents, name, minutes, p => toast(`正在準備 QR code　${Math.round(p * 100)}%`, 60000), type);
         share = { id, name, expires: minutes ? Date.now() + minutes * 60000 : null };
       }
     } catch (err) { toast('產生 QR code 失敗：' + err.message, 6000); }

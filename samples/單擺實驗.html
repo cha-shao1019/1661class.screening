@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>單擺：週期與擺長</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: system-ui, "Noto Sans TC", sans-serif; background: #FBF8F2; color: #2B2A27; display: flex; flex-direction: column; overflow: hidden; }
+  header { display: flex; align-items: baseline; gap: 16px; padding: 14px 22px 0; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: clamp(20px, 3vw, 30px); }
+  .formula { font-size: clamp(14px, 1.8vw, 20px); color: #6B665D; }
+  main { flex: 1; display: flex; min-height: 0; }
+  canvas { flex: 1; min-width: 0; touch-action: none; cursor: grab; }
+  aside { width: clamp(220px, 28vw, 320px); padding: 16px 22px; display: flex; flex-direction: column; gap: 18px; border-left: 1px solid #E4DDD0; overflow-y: auto; }
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+  label b { font-size: 20px; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: #E07A35; height: 28px; }
+  .g { display: flex; gap: 6px; }
+  .g button, .act { flex: 1; height: 42px; border-radius: 6px; border: 1.5px solid #2B2A27; background: transparent; font-size: 15px; cursor: pointer; }
+  .g button[aria-pressed=true] { background: #2B2A27; color: #FBF8F2; }
+  .act { flex: none; background: #E07A35; border-color: #E07A35; color: #1C1D1F; font-weight: 700; }
+  .readout { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 15px; }
+  .readout span:nth-child(even) { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+  .hint { font-size: 13px; color: #6B665D; line-height: 1.6; }
+</style>
+</head>
+<body>
+<header>
+  <h1>單擺：週期和擺長的關係</h1>
+  <span class="formula">小角度時 T = 2π√(L / g)，跟擺錘質量無關</span>
+</header>
+<main>
+  <canvas id="c" aria-label="單擺動畫，可以拖曳擺錘"></canvas>
+  <aside>
+    <label>擺長 L <b id="lv">1.00 m</b><input id="len" type="range" min="0.2" max="2" step="0.05" value="1"></label>
+    <div>
+      <div style="font-size:15px;margin-bottom:6px">重力加速度 g</div>
+      <div class="g" id="gbtns">
+        <button data-g="9.8" aria-pressed="true">地球</button>
+        <button data-g="1.62" aria-pressed="false">月球</button>
+        <button data-g="24.8" aria-pressed="false">木星</button>
+      </div>
+    </div>
+    <label>放開角度 <b id="av">15°</b><input id="ang" type="range" min="5" max="80" step="1" value="15"></label>
+    <button class="act" id="go">重新放開</button>
+    <div class="readout">
+      <span>理論週期</span><span id="tt">–</span>
+      <span>量到的週期</span><span id="tm">–</span>
+      <span>差異</span><span id="td">–</span>
+    </div>
+    <p class="hint">拖曳擺錘可以直接設定角度。角度越大，量到的週期會比公式長一點，因為公式只在小角度時準。</p>
+  </aside>
+</main>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+let L = 1, g = 9.8, th = 15 * Math.PI / 180, w = 0, dragging = false;
+let lastCross = null, period = null, prevTh = th, simT = 0;
+const trail = [];
+const $ = id => document.getElementById(id);
+
+function size() {
+  const r = c.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+  c.width = r.width * d; c.height = r.height * d;
+  x.setTransform(d, 0, 0, d, 0, 0);
+}
+new ResizeObserver(size).observe(c);
+size();
+
+function geom() {
+  const r = c.getBoundingClientRect();
+  const scale = Math.min(r.width * 0.42, (r.height - 60) / 2.15);   // 像素／公尺（以 2 m 擺長為最大）
+  return { ox: r.width / 2, oy: 36, s: scale, W: r.width, H: r.height };
+}
+
+function release(deg) {
+  th = deg * Math.PI / 180; w = 0; lastCross = null; period = null; prevTh = th; simT = 0; trail.length = 0;
+  const d = Math.round(Math.abs(deg));
+  $('ang').value = d; $('av').textContent = d + '°';
+  $('tt').textContent = (2 * Math.PI * Math.sqrt(L / g)).toFixed(2) + ' s';
+  $('tm').textContent = '–'; $('td').textContent = '–';
+}
+
+// 四階 Runge-Kutta：θ'' = -(g/L) sin θ
+function step(dt) {
+  const f = (t, v) => [v, -(g / L) * Math.sin(t)];
+  const k1 = f(th, w), k2 = f(th + k1[0] * dt / 2, w + k1[1] * dt / 2);
+  const k3 = f(th + k2[0] * dt / 2, w + k2[1] * dt / 2), k4 = f(th + k3[0] * dt, w + k3[1] * dt);
+  th += dt / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+  w += dt / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+  simT += dt;
+  // 每次由左往右通過最低點記一次時間，兩次相隔就是一個週期
+  if (prevTh < 0 && th >= 0) {
+    const tc = simT - dt * th / (th - prevTh);
+    if (lastCross != null) {
+      period = tc - lastCross;
+      const T0 = 2 * Math.PI * Math.sqrt(L / g);
+      $('tm').textContent = period.toFixed(2) + ' s';
+      $('td').textContent = ((period - T0) / T0 * 100).toFixed(1) + ' %';
+    }
+    lastCross = tc;
+  }
+  prevTh = th;
+}
+
+function draw() {
+  const { ox, oy, s, W, H } = geom();
+  x.clearRect(0, 0, W, H);
+  // 天花板
+  x.fillStyle = '#D9D0C1'; x.fillRect(ox - 90, oy - 14, 180, 10);
+  const bx = ox + L * s * Math.sin(th), by = oy + L * s * Math.cos(th);
+  // 軌跡
+  trail.push([bx, by]); if (trail.length > 80) trail.shift();
+  x.strokeStyle = 'rgba(224,122,53,.35)'; x.lineWidth = 3; x.beginPath();
+  trail.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.stroke();
+  // 鉛直參考線
+  x.setLineDash([6, 6]); x.strokeStyle = '#BDB4A5'; x.lineWidth = 1.5;
+  x.beginPath(); x.moveTo(ox, oy); x.lineTo(ox, oy + L * s + 30); x.stroke(); x.setLineDash([]);
+  // 擺線與擺錘
+  x.strokeStyle = '#2B2A27'; x.lineWidth = 2; x.beginPath(); x.moveTo(ox, oy); x.lineTo(bx, by); x.stroke();
+  const r = Math.max(12, s * 0.06);
+  x.fillStyle = '#E07A35'; x.beginPath(); x.arc(bx, by, r, 0, Math.PI * 2); x.fill();
+  // 角度
+  x.fillStyle = '#6B665D'; x.font = '15px system-ui';
+  x.fillText((th * 180 / Math.PI).toFixed(0) + '°', ox + 10, oy + 40);
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!dragging) { const n = 8; for (let i = 0; i < n; i++) step(dt / n); }
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// 拖曳擺錘
+function angleAt(e) {
+  const r = c.getBoundingClientRect(), { ox, oy } = geom();
+  return Math.atan2(e.clientX - r.left - ox, e.clientY - r.top - oy);
+}
+c.addEventListener('pointerdown', e => { dragging = true; c.setPointerCapture(e.pointerId); th = angleAt(e); w = 0; trail.length = 0; c.style.cursor = 'grabbing'; });
+c.addEventListener('pointermove', e => { if (dragging) { th = Math.max(-1.45, Math.min(1.45, angleAt(e))); } });
+c.addEventListener('pointerup', () => { if (!dragging) return; dragging = false; c.style.cursor = 'grab'; release(Math.abs(th) * 180 / Math.PI * Math.sign(th || 1)); });
+
+$('len').oninput = e => { L = +e.target.value; $('lv').textContent = L.toFixed(2) + ' m'; release(+$('ang').value); };
+$('ang').oninput = e => release(+e.target.value);
+$('go').onclick = () => release(+$('ang').value);
+document.querySelectorAll('#gbtns button').forEach(b => b.onclick = () => {
+  g = +b.dataset.g;
+  document.querySelectorAll('#gbtns button').forEach(o => o.setAttribute('aria-pressed', o === b));
+  release(+$('ang').value);
+});
+release(15);
+</script>
+</body>
+</html>
