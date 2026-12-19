@@ -1,6 +1,7 @@
 // 把一個檔案的某一頁畫進「紙面」(.sheet)。紙面依檔案比例縮放到可用空間，不變形也不裁切。
 import * as pdfjs from '../vendor/pdfjs/pdf.min.mjs';
 import { resolveUrl } from './channel.js';
+import { withCaptureHelper } from './capture.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -107,7 +108,7 @@ export class Viewer {
       el.setAttribute('sandbox', 'allow-scripts');
       el.title = file.name;
       this.ratio = 16 / 9;
-      resolveUrl(file.url).then(u => fetch(u)).then(r => r.text()).then(s => { if (t === this.token) el.srcdoc = s; })
+      resolveUrl(file.url).then(u => fetch(u)).then(r => r.text()).then(s => { if (t === this.token) el.srcdoc = withCaptureHelper(s); })
         .catch(() => { if (t === this.token) el.srcdoc = '<p style="font:16px sans-serif">HTML 讀取失敗</p>'; });
     } else if (file.kind === 'converting') {
       el = this.#note('PowerPoint 轉檔中，好了會自動出現…');

@@ -7,6 +7,7 @@ import { toolOptions, enableLongPressTips, watchPen, bindPageKeys, tapHandler } 
 import { checkFile, ACCEPT } from './files.js';
 import { makeSession, currentFile, fileAt, strokesFor, fileList, pk } from './session.js';
 import { Pane } from './pane.js';
+import { capturable } from './capture.js';
 import { CastSender, canShareScreen, snapshotFile } from './cast.js';
 
 const $ = id => document.getElementById(id);
@@ -51,6 +52,8 @@ function tools() {
   // 手機、平板的瀏覽器不能分享螢幕，就不顯示這顆
   const list = canShareScreen() ? [['cast', 'act', 'cast', '分享螢幕'], ...TOOLS] : [...TOOLS];
   if (S.cast && sender.live) list.splice(1, 0, S.cast.state === 'paused' ? ['play', 'act', 'resume', '繼續分享'] : ['snap', 'act', 'snap', '截圖寫筆記']);
+  // 動畫、影片很難直接寫筆記：跟畫筆放一起，按了就由大屏截圖
+  else if (capturable(fileAt(S, focus))) list.splice(list.findIndex(x => x[2] === 'pen'), 0, ['snap', 'act', 'capture', '截圖寫筆記']);
   return list;
 }
 let optsOpen = false;
@@ -77,6 +80,7 @@ $('toolGrid').addEventListener('click', e => {
     if ((t === 'pen' || t === 'hl') && sender.live && S.cast && S.cast.state === 'live') snapshot();
     // 切回「操作」：寫完了，背景恢復成即時畫面（截圖連同筆記已經留在檔案裡）
     if (!t && S.cast && S.cast.state === 'paused') session.resumeCast();
+    if (!t) session.backFromCapture(focus);
     optsOpen = (t === 'pen' || t === 'hl') && !(same && optsOpen);
     renderTools();
     return;
@@ -92,6 +96,7 @@ $('toolGrid').addEventListener('click', e => {
   if (a === 'download') askDownload();
   if (a === 'cast') toggleCast();
   if (a === 'snap') snapshot();
+  if (a === 'capture') { session.askCapture(focus); pen.tool = 'pen'; syncPen(); renderTools(); toast('請大屏截圖中…'); }
   if (a === 'resume') session.resumeCast();
 });
 enableLongPressTips(document);
@@ -244,7 +249,7 @@ function render(st) {
   // 對方寫字時每 0.05 秒就會更新一次，清單和工具沒變就不重畫，免得打斷正在拖的滑桿
   const fsig = JSON.stringify([fileList(st).map(x => [x.id, x.name, x.kind]), st.current && st.current.fileId, st.side && st.side.fileId]);
   if (fsig !== lastFiles) { lastFiles = fsig; renderFiles(); }
-  const tsig = JSON.stringify([!!(st.control && st.control.blackout), !!st.side, st.cast ? st.cast.state : null, sender.live]);
+  const tsig = JSON.stringify([!!(st.control && st.control.blackout), !!st.side, st.cast ? st.cast.state : null, sender.live, capturable(fileAt(st, focus))]);
   if (tsig !== lastTools) { lastTools = tsig; renderTools(); }
 }
 let lastFiles, lastTools, cleared = false;

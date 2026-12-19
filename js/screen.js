@@ -3,7 +3,8 @@ import { qrMatrix } from '../vendor/qrcode/qrcode.mjs';
 import { store, nowClass, classLabel, toast } from './store.js';
 import { icon } from './icons.js';
 import { toolOptions, enableLongPressTips, watchPen, bindPageKeys, tapHandler } from './ui.js';
-import { makeSession, currentFile } from './session.js';
+import { makeSession, currentFile, fileAt } from './session.js';
+import { capturable, captureFile } from './capture.js';
 import { Pane } from './pane.js';
 import { CastReceiver, snapshotFile } from './cast.js';
 
@@ -31,6 +32,7 @@ const setFocus = slot => {
   if (slot === focus) return;
   focus = slot;
   for (const p of panes) p.el.classList.toggle('focus', p.slot === focus);
+  if (S) render(S);
 };
 const panes = ['current', 'side'].map(slot => new Pane($('stage'), slot, {
   session, onFocus: setFocus, onTap: tapHandler(session)
@@ -73,6 +75,7 @@ function renderDock() {
     <span class="sep"></span>
     <button type="button" data-act="redo" data-label="重做">${icon('redo', 26)}</button>
     <button type="button" data-act="undo" data-label="復原">${icon('undo', 26)}</button>
+    ${capturable(S && fileAt(S, focus)) ? `<button type="button" data-act="capture" data-label="截圖寫筆記">${icon('snap', 26)}</button>` : ''}
     ${TOOLS.slice().reverse().map(([ic, tool, label]) =>
       `<button type="button" data-tool="${tool || ''}" data-label="${label}" aria-pressed="${pen.tool === tool}">${icon(ic, 26)}</button>`).join('')}
   `;
@@ -131,6 +134,7 @@ dock.addEventListener('click', e => {
   if (b.dataset.act === 'next') { session.go(1, focus); return; }
   if (b.dataset.act === 'undo') { session.undo(); return; }
   if (b.dataset.act === 'redo') { session.redo(); return; }
+  if (b.dataset.act === 'capture') { capture(focus, true); return; }
   if ('tool' in b.dataset) {
     const tool = b.dataset.tool || null;
     const same = pen.tool === tool;
@@ -140,6 +144,8 @@ dock.addEventListener('click', e => {
     if ((tool === 'pen' || tool === 'hl') && S.cast && S.cast.state === 'live') snapshot();
     // 切回「操作」：寫完了，背景恢復成即時畫面（截圖連同筆記已經留在檔案裡）
     if (!tool && S.cast && S.cast.state === 'paused') session.resumeCast();
+    // 截圖頁寫完切回「操作」：回到原本的動畫或影片
+    if (!tool) session.backFromCapture(focus);
     const hasOpts = tool === 'pen' || tool === 'hl';
     openPop(hasOpts && !(same && popKind === 'opts') ? 'opts' : null);
   }
@@ -208,12 +214,33 @@ async function snapshot() {
   } catch (err) { toast('截圖失敗：' + err.message, 6000); }
 }
 
+/** 截下 HTML 或影片的畫面，換成圖片頁；自己按的話順便拿起畫筆 */
+let capturing = false;
+async function capture(slot, pickPen) {
+  const f = fileAt(S, slot), el = paneOf(slot) && paneOf(slot).viewer.mediaEl;
+  if (capturing || !capturable(f) || !el) return;
+  capturing = true;
+  try {
+    toast('截圖中…', 30000);
+    const file = await captureFile(el, f);
+    const url = await room.upload(file);
+    session.addCapture(file, url, slot, f.id);
+    if (pickPen) { pen.tool = 'pen'; syncPen(); }
+    toast('已截圖，寫完切回「操作」就回到原本的畫面');
+  } catch (err) { toast('截圖失敗：' + err.message, 6000); }
+  capturing = false;
+}
+let lastCaptureAsk = Date.now();
+let lastCanCap = false;
+
 /* ---------- 同步 ---------- */
 let lastPresenter;
 function render(st) {
   S = st;
   const f = currentFile(st);
   if (room) receiver.handle(st);
+  const ask = st.control && st.control.capture;
+  if (ask && ask.at > lastCaptureAsk) { lastCaptureAsk = ask.at; setTimeout(() => capture(ask.slot || 'current', false), 0); }
   const casting = !!(st.cast && st.cast.state === 'live');
   $('castVideo').hidden = !casting;
   $('idle').hidden = !!f || casting;
@@ -223,6 +250,8 @@ function render(st) {
   $('stage').classList.toggle('split', split);
   if (!split && focus !== 'current') setFocus('current');
   $('blackout').hidden = !(st.control && st.control.blackout);
+  const canCap = capturable(fileAt(st, focus));
+  if (canCap !== lastCanCap) { lastCanCap = canCap; renderDock(); }
   showShare(f || casting ? null : st.share);
   panes[0].render(st);
   panes[1].render(split ? st : { ...st, side: null });

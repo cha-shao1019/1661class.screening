@@ -148,6 +148,27 @@ export function makeSession(room, getState) {
         'cast/state': 'paused'
       });
     },
+    /** 截下 HTML／影片：變成一張圖片頁放在原本那一邊，記住從哪個檔案來，切回「操作」就回去 */
+    addCapture(file, url, slot, fromId) {
+      const id = uid();
+      room.update({
+        [`files/${id}`]: { name: file.name, kind: 'image', url, size: file.size, pages: 1, added: Date.now(), from: fromId },
+        [slot]: { fileId: id, page: 0 },
+        [`view/${slot}`]: null
+      });
+    },
+    /** 截圖頁寫完，回到原本的動畫或影片 */
+    backFromCapture(slot) {
+      const st = getState();
+      const f = fileAt(st, slot);
+      if (!f || !f.from || !(st.files && st.files[f.from])) return false;
+      room.update({ [slot]: { fileId: f.from, page: 0 }, [`view/${slot}`]: null });
+      return true;
+    },
+    /** 遙控器那邊按截圖：請放映端截（大屏上的才是大家看到的畫面） */
+    askCapture(slot) {
+      room.update({ 'control/capture': { slot, at: Date.now() } });
+    },
     resumeCast() {
       room.update({ 'cast/state': 'live' });
     },
