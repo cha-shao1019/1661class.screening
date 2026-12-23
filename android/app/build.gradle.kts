@@ -19,8 +19,8 @@ android {
 
     // 簽名金鑰從 GitHub 的 Secrets 來（雲端打包時寫成檔案），不放在 repo 裡。
     // 每一版都用同一把金鑰簽，新版才能直接覆蓋安裝。
-    val ksFile = System.getenv("LANGDA_KEYSTORE_FILE")
-    val ksPass = System.getenv("LANGDA_KEYSTORE_PASSWORD")
+    val ksFile = System.getenv("LONEDUCK_KEYSTORE_FILE")
+    val ksPass = System.getenv("LONEDUCK_KEYSTORE_PASSWORD")
     signingConfigs {
         create("langda") {
             if (ksFile != null && ksPass != null) {

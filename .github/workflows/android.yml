@@ -32,19 +32,19 @@ jobs:
 
       - name: 準備簽名金鑰
         env:
-          KS: ${{ secrets.LANGDA_KEYSTORE }}
+          KS: ${{ secrets.LONEDUCK_KEYSTORE }}
         run: |
           if [ -z "$KS" ]; then
-            echo "::error::還沒設定簽名金鑰。請到 repo 的 Settings > Secrets and variables > Actions 加上 LANGDA_KEYSTORE 和 LANGDA_KEYSTORE_PASSWORD"
+            echo "::error::還沒設定簽名金鑰。請到 repo 的 Settings > Secrets and variables > Actions 加上 LONEDUCK_KEYSTORE 和 LONEDUCK_KEYSTORE_PASSWORD"
             exit 1
           fi
           echo "$KS" | base64 -d > "$RUNNER_TEMP/langda.keystore"
-          echo "LANGDA_KEYSTORE_FILE=$RUNNER_TEMP/langda.keystore" >> "$GITHUB_ENV"
+          echo "LONEDUCK_KEYSTORE_FILE=$RUNNER_TEMP/langda.keystore" >> "$GITHUB_ENV"
 
       - name: 打包
         working-directory: android
         env:
-          LANGDA_KEYSTORE_PASSWORD: ${{ secrets.LANGDA_KEYSTORE_PASSWORD }}
+          LONEDUCK_KEYSTORE_PASSWORD: ${{ secrets.LONEDUCK_KEYSTORE_PASSWORD }}
         run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: 改檔名

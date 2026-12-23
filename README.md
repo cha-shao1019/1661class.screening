@@ -93,7 +93,7 @@ python3 -m http.server 8000
 - 選單多一區「這台大屏」：**截整個螢幕**（變成一張圖片頁直接寫）、**螢幕錄影**（存在「影片／浪達投影」，不錄聲音；通知列按「停止錄影」）、**側邊按鈕**
 - 側邊按鈕：到「設定 › 無障礙」打開「浪達投影側邊按鈕」，螢幕右邊會有一個橘色小條，在任何 App 裡點它可以「截圖寫筆記」或打開浪達投影（截圖要 Android 11 以上）
 - 學生掃的 QR code 要用正式網址：請在 `js/config.js` 的 `siteUrl` 填上 Vercel 網址
-- 簽名金鑰放在 GitHub 的 Secrets（`LANGDA_KEYSTORE`、`LANGDA_KEYSTORE_PASSWORD`），不在 repo 裡；沒設定的話雲端打包會停下來並說明原因
+- 簽名金鑰放在 GitHub 的 Secrets（`LONEDUCK_KEYSTORE`、`LONEDUCK_KEYSTORE_PASSWORD`），不在 repo 裡；沒設定的話雲端打包會停下來並說明原因
 - 設定頁有「下載安裝檔」按鈕，連到最新的 APK
 
 ## 總電腦小程式（DESKTOP-4VHAGPM）
