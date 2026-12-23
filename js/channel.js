@@ -1,7 +1,7 @@
 // 連線層：同一套介面，兩種傳輸方式
 //  - 雲端模式：Firebase Realtime Database（跨裝置）
 //  - 示範模式：BroadcastChannel + localStorage（同一個瀏覽器的分頁之間）
-import { firebaseConfig } from './config.js';
+import { firebaseConfig, siteUrl } from './config.js';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 // 開發測試用：網址加上 ?local=1 會改用單機示範模式（記在這台瀏覽器），?local=0 改回雲端
@@ -11,7 +11,10 @@ try {
   if (q.has('local')) localStorage.setItem('chalkbridge:forceLocal', q.get('local') === '0' ? '' : '1');
   forceLocal = !!localStorage.getItem('chalkbridge:forceLocal');
 } catch { /* 略過 */ }
-export const mode = firebaseConfig && !forceLocal ? 'cloud' : 'local';
+// 沒網路（例如安卓 App 離線開啟）就自動用單機模式
+export const mode = firebaseConfig && !forceLocal && navigator.onLine !== false ? 'cloud' : 'local';
+/** 對外的網址：App 裡用設定的網站網址，瀏覽器裡就是目前的網址 */
+export const publicUrl = path => new URL(path, /androidplatform\.net$/.test(location.hostname) && siteUrl ? siteUrl.replace(/\/?$/, '/') : location.href).href;
 
 let fb;
 async function firebase() {

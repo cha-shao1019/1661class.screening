@@ -118,12 +118,25 @@ export function makeSession(room, getState) {
       if (st[other] && st[other].fileId === fileId) u[other] = st[slot] || null;
       room.update(u);
     },
-    addBoard(slot = 'current') {
+    /** bg：'grid' 方格紙、'axes' 座標紙，不給就是白紙 */
+    addBoard(slot = 'current', bg = null) {
       const st = getState();
-      const n = Object.values(st.files || {}).filter(f => f.kind === 'board').length + 1;
+      const base = bg === 'grid' ? '方格紙' : bg === 'axes' ? '座標紙' : '白板';
+      const n = Object.values(st.files || {}).filter(f => f.kind === 'board' && (f.bg || null) === bg).length + 1;
       const id = uid();
       room.update({
-        [`files/${id}`]: { name: n > 1 ? `白板 ${n}` : '白板', kind: 'board', url: '', pages: 1, added: Date.now() },
+        [`files/${id}`]: { name: n > 1 ? `${base} ${n}` : base, kind: 'board', url: '', pages: 1, added: Date.now(), ...(bg ? { bg } : {}) },
+        [slot]: { fileId: id, page: 0 },
+        [`view/${slot}`]: null
+      });
+    },
+    /** 新增一頁立體圖形 */
+    addSolid(params, slot = 'current') {
+      const st = getState();
+      const n = Object.values(st.files || {}).filter(f => f.kind === 'solid').length + 1;
+      const id = uid();
+      room.update({
+        [`files/${id}`]: { name: n > 1 ? `立體圖形 ${n}` : '立體圖形', kind: 'solid', url: '', pages: 1, added: Date.now(), solid: params },
         [slot]: { fileId: id, page: 0 },
         [`view/${slot}`]: null
       });

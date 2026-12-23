@@ -1,4 +1,4 @@
-import { openRoom, newCode, registerAlias, removeShare, removeShareOnDisconnect, sweepShares, mode } from './channel.js';
+import { openRoom, newCode, registerAlias, removeShare, removeShareOnDisconnect, sweepShares, mode, publicUrl } from './channel.js';
 import { qrMatrix } from '../vendor/qrcode/qrcode.mjs';
 import { store, nowClass, classLabel, toast } from './store.js';
 import { icon } from './icons.js';
@@ -7,6 +7,10 @@ import { makeSession, currentFile, fileAt } from './session.js';
 import { capturable, captureFile } from './capture.js';
 import { Pane } from './pane.js';
 import { CastReceiver, snapshotFile } from './cast.js';
+import { initLesson, setRoom, setState, uploadFiles, renderFiles, fileListClick, askDownload, endClass } from './lesson.js';
+import { ACCEPT } from './files.js';
+import { Instruments } from './instruments.js';
+import { defaultSolid } from './solid.js';
 
 const $ = id => document.getElementById(id);
 
@@ -174,7 +178,7 @@ function showShare(sh) {
   if (!sh || !sh.id) { if (shareId) { shareId = null; clearInterval(shareTimer); $('shareQr').hidden = true; } return; }
   if (sh.id === shareId) return;
   shareId = sh.id;
-  const url = new URL('get.html?f=' + sh.id, location.href).href;
+  const url = publicUrl('get.html?f=' + sh.id);
   qrSvg(url);
   $('qrName').textContent = sh.name || '';
   $('shareQr').hidden = false;
@@ -237,6 +241,8 @@ let lastCanCap = false;
 let lastPresenter;
 function render(st) {
   S = st;
+  setState(st);
+  if (!$('menu').hidden) renderFiles($('menuFiles'));
   const f = currentFile(st);
   if (room) receiver.handle(st);
   const ask = st.control && st.control.capture;
@@ -261,8 +267,110 @@ function render(st) {
   lastPresenter = at;
 }
 
+/* ---------- 左上角選單：放映端自己就能上課 ---------- */
+const insts = new Instruments($('instLayer'), {
+  inkAt: (x, y) => {
+    const hit = panes.find(p => !p.el.hidden && (r => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)(p.viewer.sheet.getBoundingClientRect()));
+    return (hit || paneOf(focus)).ink;
+  },
+  onChange: () => { if (!$('menu').hidden) renderMenu(); }
+});
+$('menuBtn').innerHTML = icon('menu', 28);
+$('screenFile').accept = ACCEPT;
+$('screenFile').addEventListener('change', e => { const list = [...e.target.files]; e.target.value = ''; closeMenu(); uploadFiles(list); });
+const PAGES = [['board', '白板', null], ['grid', '方格紙', 'grid'], ['axes', '座標紙', 'axes'], ['cube', '立體圖形', 'solid']];
+const INSTS = [['ruler', '直尺'], ['protractor', '量角器'], ['square45', '三角板 45°'], ['square30', '三角板 30°'], ['compass', '圓規']];
+// 在安卓 App 裡才有：截整個螢幕、錄影、側邊按鈕
+const app = window.LangdaApp || null;
+function renderMenu() {
+  const m = $('menu');
+  const tile = (attrs, ic, label, on = false) => `<button type="button" ${attrs} aria-pressed="${on}">${icon(ic, 30)}<span>${label}</span></button>`;
+  m.innerHTML = `
+    <header class="menu-head"><span class="menu-brand">浪達投影</span><span class="menu-code">連線編號 <b>${code.slice(0, 3)} ${code.slice(3)}</b></span></header>
+    <section><h3>檔案</h3>
+      <button type="button" class="menu-upload" data-m="upload">${icon('upload', 24)}上傳這台裝置上的檔案</button>
+      <ul class="menu-files" id="menuFiles"></ul>
+    </section>
+    <section><h3>新增頁面</h3><div class="grid">${PAGES.map(([ic, label, bg]) => tile(`data-page="${bg || ''}"`, ic, label)).join('')}</div></section>
+    <section><h3>教具</h3><div class="grid">${INSTS.map(([k, label]) => tile(`data-inst="${k}"`, k, label, insts.has(k))).join('')}</div></section>
+    ${app ? `<section><h3>這台大屏</h3><div class="grid">
+      ${tile('data-app="shot"', 'snap', '截整個螢幕')}
+      ${tile('data-app="rec"', app.isRecording() ? 'stop' : 'play', app.isRecording() ? '停止錄影' : '螢幕錄影', app.isRecording())}
+      ${tile('data-app="edge"', 'menu', app.edgeEnabled() ? '側邊按鈕：已開' : '側邊按鈕', app.edgeEnabled())}
+    </div></section>` : ''}
+    <section><h3>這堂課</h3><div class="grid">
+      ${tile('data-m="download"', 'download', '下載筆記')}
+      ${tile('data-m="end"', 'end', '結束這堂課')}
+      ${tile('data-m="fs"', 'fullscreen', '全螢幕')}
+    </div></section>
+    <a class="menu-set" href="settings.html">${icon('settings', 20)}設定</a>`;
+  renderFiles($('menuFiles'));
+}
+function openMenu() {
+  renderMenu();
+  $('menu').hidden = false;
+  $('menuBtn').setAttribute('aria-expanded', 'true');
+  if (popKind) openPop(null);
+}
+function closeMenu() {
+  $('menu').hidden = true;
+  $('menuBtn').setAttribute('aria-expanded', 'false');
+}
+$('menuBtn').onclick = () => ($('menu').hidden ? openMenu() : closeMenu());
+$('idleOpen').onclick = openMenu;
+$('stage').addEventListener('pointerdown', () => { if (!$('menu').hidden) closeMenu(); });
+$('menu').addEventListener('click', e => {
+  if (e.target.closest('#menuFiles')) { fileListClick(e); if (e.target.closest('[data-open]')) closeMenu(); return; }
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.m === 'upload') { $('screenFile').click(); return; }
+  if (b.dataset.m === 'download') { closeMenu(); askDownload(); return; }
+  if (b.dataset.m === 'end') { closeMenu(); endClass(); return; }
+  if (b.dataset.m === 'fs') { closeMenu(); toggleFs(); return; }
+  if ('page' in b.dataset) {
+    closeMenu();
+    const slot = S.side ? focus : 'current';
+    if (b.dataset.page === 'solid') session.addSolid(defaultSolid('cube'), slot);
+    else session.addBoard(slot, b.dataset.page || null);
+    return;
+  }
+  if (b.dataset.inst) { insts.toggle(b.dataset.inst); closeMenu(); }
+  if (b.dataset.app && app) {
+    closeMenu();
+    if (b.dataset.app === 'shot') app.captureScreen();
+    if (b.dataset.app === 'rec') { if (app.isRecording()) app.stopRecording(); else app.startRecording(); }
+    if (b.dataset.app === 'edge') app.openAccessibilitySettings();
+  }
+});
+/** App 截好整個螢幕（或從側邊按鈕截圖後打開 App）：變成一張圖片頁，拿起畫筆 */
+window.langdaOnCapture = async b64 => {
+  try {
+    const blob = await (await fetch('data:image/jpeg;base64,' + b64)).blob();
+    const d = new Date(), hm = String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
+    const file = new File([blob], `螢幕截圖_${hm}.jpg`, { type: 'image/jpeg' });
+    toast('截圖上傳中…', 30000);
+    const url = await room.upload(file);
+    session.addCapture(file, url, S.side ? focus : 'current', null);
+    pen.tool = 'pen'; syncPen(); renderDock();
+    toast('已加入截圖，可以直接寫');
+  } catch (err) { toast('截圖加入失敗：' + err.message, 6000); }
+};
+window.toastFromApp = msg => toast(msg, 5000);
+window.langdaOnRecord = (state, name) => { toast(state === 'saved' ? `錄影已存到「影片」資料夾：${name}` : state === 'start' ? '開始錄影' : '錄影失敗：' + name, 6000); if (!$('menu').hidden) renderMenu(); };
+function toggleFs() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+}
+
+initLesson({ code, session, hooks: {
+  getFocus: () => focus, setFocus,
+  // 放映端結束：留在這一頁，回到待機畫面（有 QR code 就顯示）
+  afterEnd: () => { closeMenu(); insts.clear(); }
+} });
+
 openRoom(code, render).then(r => {
   room = r;
+  setRoom(r);
   room.onDisconnectRemove(`live/${session.cid}`);
   room.update({ 'meta/screen': { alias: alias || '', at: Date.now() } });
 }).catch(err => toast('連線失敗：' + err.message, 6000));

@@ -14,6 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/present.css">
+<link rel="stylesheet" href="css/lesson.css">
 </head>
 <body class="present">
 <header class="bar">
@@ -59,61 +60,6 @@
     <div class="tool-opts" id="toolOpts" hidden></div>
   </section>
 </aside>
-
-<dialog id="dlDlg">
-  <form method="dialog">
-    <h2>下載這堂課的筆記</h2>
-    <p>PDF：每一頁連同筆記，方便列印。<br>PowerPoint：從簡報轉來的檔案，總電腦開著時會是原本那份簡報加上筆記，還能繼續編輯；沒開時是圖片版。</p>
-    <div class="dlg-actions">
-      <button value="cancel" class="ghost">取消</button>
-      <button value="pdf" class="ghost">PDF</button>
-      <button value="ppt" class="primary">PowerPoint</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="pptDlg">
-  <form method="dialog">
-    <h2>上傳 PowerPoint</h2>
-    <p id="pptName"></p>
-    <ul class="ppt-list">
-      <li>會交給總電腦用 PowerPoint 轉成 PDF，通常十幾秒，版面跟原檔一樣。</li>
-      <li>動畫和換場效果會變成靜態頁，隱藏的投影片不會出現。</li>
-      <li>每一頁的備忘稿會放進下方「備註」，只有你看得到，大屏不會顯示。</li>
-    </ul>
-    <label class="switch"><input type="checkbox" id="pptQuiet">下次不用再提醒</label>
-    <div class="dlg-actions">
-      <button value="cancel" class="ghost">取消</button>
-      <button value="ok" class="primary">上傳並轉檔</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="endDlg">
-  <form method="dialog" novalidate>
-    <h2>結束這堂課的放映？</h2>
-    <p id="endInfo"></p>
-    <div class="share">
-      <label class="switch"><input type="checkbox" id="shareOn">給學生掃 QR code 下載筆記</label>
-      <div class="share-opts" id="shareOpts" hidden>
-        <label class="radio"><input type="radio" name="shareFor" value="min" checked>
-          <input type="number" id="shareMin" value="10" min="1" max="240" inputmode="numeric" aria-label="分鐘數">分鐘後失效</label>
-        <label class="radio"><input type="radio" name="shareFor" value="screen">直到放映端關閉</label>
-        <label class="radio"><input type="checkbox" id="shareAll">連沒寫筆記的頁面一起給</label>
-      </div>
-    </div>
-    <div class="fmt">
-      <span>筆記格式（老師下載和學生 QR code 都用這個）</span>
-      <label class="radio"><input type="radio" name="endFmt" value="pdf" checked>PDF</label>
-      <label class="radio"><input type="radio" name="endFmt" value="ppt">PowerPoint</label>
-    </div>
-    <div class="dlg-actions">
-      <button value="cancel" class="ghost">繼續上課</button>
-      <button value="end" class="ghost">結束，不下載</button>
-      <button value="download" class="primary">下載筆記並結束</button>
-    </div>
-  </form>
-</dialog>
 
 <script type="module" src="js/present.js"></script>
 </body>

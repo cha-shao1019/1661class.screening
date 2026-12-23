@@ -1,0 +1,54 @@
+name: Android APK
+
+# 每次推上 main 就重新打包：把網站檔案放進 App，做出可以直接安裝的 APK。
+# 做好的 APK 在這個 repo 的 Releases →「浪達投影 Android（最新版）」。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: 把網站放進 App
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          rsync -a --exclude android --exclude agent --exclude .git --exclude .github --exclude samples --exclude README.md ./ android/app/src/main/assets/www/
+
+      - name: 打包
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: 改檔名
+        run: cp android/app/build/outputs/apk/release/app-release.apk LangdaProjection.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LangdaProjection-apk
+          path: LangdaProjection.apk
+
+      - name: 放到 Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: 浪達投影 Android（最新版）
+          body: |
+            每次更新網站都會自動重新打包。下載 LangdaProjection.apk 安裝即可，新版可以直接覆蓋舊版。
+            由鴨到餃製作。
+          files: LangdaProjection.apk
+          make_latest: true

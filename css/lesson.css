@@ -1,0 +1,19 @@
+/* 投影端和放映端共用的對話框（下載筆記、上傳簡報、結束放映） */
+dialog { font-family: var(--sans, inherit); max-height: 90vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--slate-2); color: var(--chalk); padding: 26px; width: min(460px, 92vw); }
+dialog::backdrop { background: rgba(10, 11, 12, .55); }
+dialog h2 { font: 700 22px var(--kai); margin-bottom: 10px; }
+dialog p { color: var(--mute); line-height: 1.7; font-size: 15px; }
+.ppt-list { margin: 12px 0 18px; padding-left: 20px; color: var(--mute); line-height: 1.7; font-size: 15px; }
+.ppt-list li + li { margin-top: 6px; }
+.fmt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 16px; font-size: 15px; }
+.fmt > span { color: var(--mute); }
+.share { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+dialog .switch, dialog .radio { display: flex; align-items: center; gap: 10px; font-size: 15px; cursor: pointer; }
+.switch input[type=checkbox], .radio input[type=radio], .radio input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--orange); }
+.share-opts { display: flex; flex-direction: column; gap: 12px; padding-left: 30px; }
+.radio input[type=number] { width: 64px; height: 38px; padding: 0 8px; border-radius: 4px; border: 1.5px solid var(--line); background: var(--slate); color: var(--chalk); font-size: 16px; }
+.dlg-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 22px; }
+.dlg-actions button { height: 44px; padding: 0 16px; border-radius: 4px; font-size: 15px; }
+dialog .ghost { background: transparent; border: 1px solid var(--line); }
+dialog .primary { background: var(--orange); border: 1px solid var(--orange); color: var(--orange-ink); font-weight: 700; }
+

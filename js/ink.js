@@ -85,6 +85,8 @@ export function recognize(P) {
 }
 
 export class Ink {
+  /** 教具（直尺、三角板…）：筆從邊緣旁邊下筆就沿著那條邊畫直線。{ begin(x, y) → 邊或 null, map(邊, x, y) → [x, y] }，座標是螢幕座標 */
+  static guide = null;
   constructor(host, { onCommit, onErase, onPen, onLive } = {}) {
     this.base = this.#canvas('ink');
     this.live = this.#canvas('ink ink-live');
@@ -184,10 +186,15 @@ export class Ink {
     this.liveTimer = setTimeout(() => { if (this.cur === cur) { this.lastLive = performance.now(); this.onLive(cur); } }, 50);
   }
 
+  #client(ev) {
+    return this.snap ? Ink.guide.map(this.snap, ev.clientX, ev.clientY) : [ev.clientX, ev.clientY];
+  }
+
   #norm(ev) {
     const r = this.live.getBoundingClientRect();
-    const x = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
-    const y = Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height));
+    const [cx, cy] = this.#client(ev);
+    const x = Math.min(1, Math.max(0, (cx - r.left) / r.width));
+    const y = Math.min(1, Math.max(0, (cy - r.top) / r.height));
     return [Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000];
   }
 
@@ -224,6 +231,8 @@ export class Ink {
     };
     if (this.tool === 'pen' && this.dash) this.cur.dash = true;
     if (this.tool === 'pen' || this.tool === 'hl') this.cur.alpha = this.tool === 'hl' ? this.hlAlpha : this.alpha;
+    this.snap = (this.tool === 'pen' || this.tool === 'hl') && Ink.guide ? Ink.guide.begin(e.clientX, e.clientY) : null;
+    if (this.snap) this.cur.exact = true;
     this.erased = new Set();
     this.holdRef = null;
     this.#add(e);
@@ -250,6 +259,8 @@ export class Ink {
     if (this.cur.tool === 'eraser') { this.#erase(x, y); return; }
     const p = this.cur.pts;
     const n = p.length;
+    // 貼著教具畫：只留起點和現在這一點，永遠是直線
+    if (this.snap) { if (n >= 4) p.length = 2; p.push(x, y); this.#drawLive(); this.#sendLive(); return; }
     if (n >= 2 && Math.abs(p[n - 2] - x) * this.w < 1.2 && Math.abs(p[n - 1] - y) * this.h < 1.2) return;
     p.push(x, y);
     this.#drawLive();
@@ -301,12 +312,38 @@ export class Ink {
     }
   }
 
+  /** 用目前的筆畫一條路徑（圓規用），pts 是螢幕座標 [[x, y], …] */
+  commitPath(pts) {
+    if (pts.length < 2) return;
+    const r = this.live.getBoundingClientRect();
+    const q = [];
+    for (const [cx, cy] of pts) q.push(Math.round(Math.min(1, Math.max(0, (cx - r.left) / r.width)) * 10000) / 10000, Math.round(Math.min(1, Math.max(0, (cy - r.top) / r.height)) * 10000) / 10000);
+    const tool = this.tool === 'hl' ? 'hl' : 'pen';
+    const s = { id: uid(), tool, color: this.color, ts: Date.now(), size: tool === 'hl' ? this.size * 3.5 : this.size, pts: q, exact: true, alpha: tool === 'hl' ? this.hlAlpha : this.alpha };
+    this.strokes = [...this.strokes, s];
+    this.redraw();
+    this.onCommit && this.onCommit(s);
+  }
+
+  /** 圓規畫到一半：先畫在暫時的那層，放開才存 */
+  previewPath(pts) {
+    this.#clearLive();
+    if (pts.length < 2) return;
+    const r = this.live.getBoundingClientRect();
+    const q = [];
+    for (const [cx, cy] of pts) q.push((cx - r.left) / r.width, (cy - r.top) / r.height);
+    const ctx = this.live.getContext('2d');
+    ctx.setTransform(this.d, 0, 0, this.d, 0, 0);
+    drawStroke(ctx, { tool: 'pen', color: this.color, size: this.size, pts: q, exact: true, alpha: this.alpha }, this.w, this.h);
+  }
+
   #up(e) {
     if (this.held && e.pointerId === this.held.anchorId) { this.held.anchorId = null; return; }
     if (e.pointerId !== this.ptr) return;
     const s = this.cur;
     this.cur = null;
     this.held = null;
+    this.snap = null;
     clearTimeout(this.holdTimer);
     if (!s) return;
     this.#clearLive();

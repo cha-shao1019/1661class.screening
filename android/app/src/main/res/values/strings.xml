@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">浪達投影</string>
+    <string name="edge_name">浪達投影側邊按鈕</string>
+    <string name="edge_desc">在螢幕側邊放一個小按鈕，不管正在用哪個 App，點一下就能打開浪達投影，或把整個螢幕截下來寫筆記。這個功能只會截取你按下「截圖寫筆記」當下的畫面，不會讀取或記錄其他內容。由鴨到餃製作。</string>
+</resources>
