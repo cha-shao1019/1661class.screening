@@ -1,3 +1,4 @@
+import './guard.js';
 // 學生掃 QR code 之後的下載頁
 import { shareInfo, resolveUrl } from './channel.js';
 
@@ -27,6 +28,8 @@ function gone() {
   $('dl').textContent = '準備中…';
   try {
     const url = await resolveUrl('rtdb:' + id);
+    // 只接受自己產生的下載網址
+    if (!/^(blob:|https:\/\/)/.test(url)) throw new Error('下載網址不正確');
     $('dl').href = url;
     $('dl').download = meta.name || '筆記.pdf';
     $('dl').textContent = '下載 ' + kind;

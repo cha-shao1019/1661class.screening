@@ -1,3 +1,5 @@
+import './guard.js';
+import { inApp, refreshApp } from './appbridge.js';
 import { store, schedule, nowClass } from './store.js';
 import { newCode, registerAlias } from './channel.js';
 
@@ -83,9 +85,81 @@ pad.addEventListener('pointermove', e => {
 for (const ev of ['pointerup', 'pointercancel']) pad.addEventListener(ev, () => { drawing = false; });
 
 /* 已經在 App 裡：不用再下載，顯示版本 */
-if (window.LangdaApp) {
-  const v = window.LangdaApp.version ? window.LangdaApp.version() : '';
+if (inApp) refreshApp().then(({ version: v }) => {
   document.getElementById('appVer').hidden = false;
   document.getElementById('appVer').textContent = `正在使用 App${v ? '（' + v + '）' : ''}。要更新就重新下載安裝。`;
   document.getElementById('apkLink').textContent = '下載最新版';
+});
+
+/* ---------- 老師帳號（選用） ---------- */
+import { onUser, signIn, signOut, isAdmin, getMine, setMine, savePersonal, applyPersonal, addWish, myWishes, removeWish } from './auth.js';
+import { mode } from './channel.js';
+
+const acctMsg = t => { $('acctMsg').hidden = !t; $('acctMsg').textContent = t || ''; };
+if (mode !== 'cloud') { $('gIn').disabled = true; acctMsg('單機示範模式不能登入。'); }
+$('gIn').onclick = async () => {
+  acctMsg('');
+  try { await signIn(); } catch (e) { acctMsg(e.message || '登入失敗，請再試一次'); }
+};
+$('gOut').onclick = () => signOut();
+$('pSave').onclick = async () => { try { await savePersonal(); flashMsg('設定已存到帳號'); } catch (e) { flashMsg('儲存失敗：' + (e.message || '')); } };
+$('pApply').onclick = async () => { try { flashMsg((await applyPersonal()) ? '已套用，重新整理後生效' : '帳號裡還沒有存設定'); } catch (e) { flashMsg('套用失敗：' + (e.message || '')); } };
+function flashMsg(t) { $('saved').textContent = t; clearTimeout(flashMsg.t); flashMsg.t = setTimeout(() => { $('saved').textContent = ''; }, 2600); }
+
+onUser(async u => {
+  $('acctOut').hidden = !!u; $('acctIn').hidden = !u;
+  $('classSet').hidden = !u; $('wishSet').hidden = !u;
+  $('adminLink').hidden = !isAdmin(u);
+  if (!u) return;
+  $('acctName').textContent = u.displayName || '老師';
+  $('acctMail').textContent = u.email || '';
+  renderClasses(await getMine('classes').catch(() => null));
+  renderWishes();
+});
+
+/* 班級課表：9 節 × 5 天 */
+function renderClasses(grid) {
+  const g = Array.from({ length: 9 }, (_, i) => Array.from({ length: 5 }, (_, d) => (grid && grid[i] && grid[i][d]) || ''));
+  const tb = $('classes');
+  tb.innerHTML = '';
+  g.forEach((row, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="t">第 ${i + 1} 節</td>` + row.map((_, d) => `<td><input type="text" maxlength="12" data-p="${i}" data-d="${d}" aria-label="星期${'一二三四五'[d]} 第 ${i + 1} 節的班級"></td>`).join('');
+    tr.querySelectorAll('input').forEach(inp => { inp.value = row[+inp.dataset.d]; });
+    tb.appendChild(tr);
+  });
+  tb.onchange = async e => {
+    const t = e.target;
+    g[+t.dataset.p][+t.dataset.d] = t.value.trim().slice(0, 12);
+    store.set('myClasses', g);
+    try { await setMine('classes', g); flash(); } catch { flashMsg('沒有存到帳號，請確認網路'); }
+  };
 }
+
+/* 願望清單 */
+const STATUS = { open: '等待中', doing: '處理中', done: '已完成', declined: '暫不考慮' };
+async function renderWishes() {
+  const ul = $('wishList');
+  let list = [];
+  try { list = await myWishes(); } catch { ul.innerHTML = '<li>讀不到願望清單，請確認網路。</li>'; return; }
+  ul.innerHTML = '';
+  for (const w of list) {
+    const li = document.createElement('li');
+    li.innerHTML = '<p class="w-text"></p><p class="w-meta"><span class="w-status"></span><span class="w-time"></span><button type="button" class="w-del">刪除</button></p>';
+    li.querySelector('.w-text').textContent = w.text;
+    const st = li.querySelector('.w-status');
+    st.textContent = STATUS[w.status] || '等待中';
+    if (w.status === 'done') st.classList.add('done');
+    li.querySelector('.w-time').textContent = new Date(w.at).toLocaleString('zh-TW', { dateStyle: 'short', timeStyle: 'short' });
+    if (w.reply) { const r = document.createElement('p'); r.className = 'w-reply'; r.textContent = '回覆：' + w.reply; li.appendChild(r); }
+    li.querySelector('.w-del').onclick = async () => { await removeWish(w.id); renderWishes(); };
+    ul.appendChild(li);
+  }
+  if (!list.length) ul.innerHTML = '<li class="w-empty">還沒有願望。</li>';
+}
+$('wishForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const t = $('wishText').value.trim();
+  if (!t) return;
+  try { await addWish(t); $('wishText').value = ''; flashMsg('已送出'); renderWishes(); } catch (err) { flashMsg('送出失敗：' + (err.message || '')); }
+});

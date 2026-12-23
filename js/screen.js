@@ -1,3 +1,4 @@
+import './guard.js';
 import { openRoom, newCode, registerAlias, removeShare, removeShareOnDisconnect, sweepShares, mode, publicUrl } from './channel.js';
 import { qrMatrix } from '../vendor/qrcode/qrcode.mjs';
 import { store, nowClass, classLabel, toast } from './store.js';
@@ -11,6 +12,7 @@ import { initLesson, setRoom, setState, uploadFiles, renderFiles, fileListClick,
 import { ACCEPT } from './files.js';
 import { Instruments } from './instruments.js';
 import { Widgets } from './widgets.js';
+import { inApp, call, refreshApp, appState, onAppEvent } from './appbridge.js';
 import { APPS } from './apps.js';
 
 const $ = id => document.getElementById(id);
@@ -285,7 +287,8 @@ const SUBJECTS = [['graph', '數學繪圖', 'app:math'], ['cube', '立體圖形'
 const CLASS_TOOLS = [['timer', '計時器'], ['stopwatch', '碼表'], ['picker', '抽號'], ['groups', '分組'], ['score', '計分板']];
 const INSTS = [['ruler', '直尺'], ['protractor', '量角器'], ['square45', '三角板 45°'], ['square30', '三角板 30°'], ['compass', '圓規']];
 // 在安卓 App 裡才有：截整個螢幕、錄影、側邊按鈕
-const app = window.LangdaApp || null;
+const app = inApp ? { isRecording: () => !!appState().recording, edgeEnabled: () => !!appState().edge } : null;
+if (inApp) refreshApp();
 function renderMenu() {
   const m = $('menu');
   const tile = (attrs, ic, label, on = false) => `<button type="button" ${attrs} aria-pressed="${on}">${icon(ic, 30)}<span>${label}</span></button>`;
@@ -345,9 +348,7 @@ $('menu').addEventListener('click', e => {
   if (b.dataset.widget) { widgets.toggle(b.dataset.widget); closeMenu(); }
   if (b.dataset.app && app) {
     closeMenu();
-    if (b.dataset.app === 'shot') app.captureScreen();
-    if (b.dataset.app === 'rec') { if (app.isRecording()) app.stopRecording(); else app.startRecording(); }
-    if (b.dataset.app === 'edge') app.openAccessibilitySettings();
+    appAction(b.dataset.app);
   }
 });
 /** App 截好整個螢幕（或從側邊按鈕截圖後打開 App）：變成一張圖片頁，拿起畫筆 */
@@ -364,7 +365,41 @@ window.langdaOnCapture = async b64 => {
   } catch (err) { toast('截圖加入失敗：' + err.message, 6000); }
 };
 window.toastFromApp = msg => toast(msg, 5000);
-window.langdaOnRecord = (state, name) => { toast(state === 'saved' ? `錄影已存到「影片」資料夾：${name}` : state === 'start' ? '開始錄影' : '錄影失敗：' + name, 6000); if (!$('menu').hidden) renderMenu(); };
+onAppEvent(async d => {
+  if (d.event !== 'record') return;
+  await refreshApp();
+  toast(d.state === 'saved' ? `錄影已存到「影片／浪達投影」：${d.name}` : d.state === 'start' ? '開始錄影' : '錄影失敗：' + d.name, 6000);
+  if (!$('menu').hidden) renderMenu();
+});
+
+/** App 的功能：第一次用之前先說明系統會跳出的警告 */
+const APP_NOTE = {
+  shot: ['截整個螢幕', 'Android 會跳出「開始錄製或投放」的提醒，這是系統規定的正常畫面。浪達投影只截你按下的那一張，截完就停止，不會在背景繼續錄。'],
+  rec: ['螢幕錄影', 'Android 會跳出「開始錄製或投放」的提醒，這是系統規定的正常畫面。錄影期間通知列會一直顯示，按「停止錄影」就結束，影片只存在這台裝置的「影片／浪達投影」，不會上傳。'],
+  edge: ['側邊按鈕', '這個按鈕用的是 Android 的「無障礙」權限，系統會警告這類權限可以看到螢幕內容。浪達投影只用它做兩件事：在螢幕邊放小按鈕、在你按「截圖寫筆記」時截一張圖；不讀取畫面上的文字，也不記錄你的操作。不想用了，隨時可以到「設定 › 無障礙」關掉。']
+};
+async function appAction(kind) {
+  const seen = store.get('appNote', {});
+  if (!seen[kind]) {
+    const [title, body] = APP_NOTE[kind];
+    if (!(await confirmBox(title, body))) return;
+    store.set('appNote', { ...seen, [kind]: true });
+  }
+  if (kind === 'shot') call('captureScreen');
+  if (kind === 'rec') call(app.isRecording() ? 'stopRecording' : 'startRecording');
+  if (kind === 'edge') call('openAccessibility');
+}
+function confirmBox(title, body) {
+  return new Promise(resolve => {
+    const d = document.createElement('dialog');
+    d.innerHTML = '<form method="dialog"><h2></h2><p></p><div class="dlg-actions"><button value="cancel" class="ghost">取消</button><button value="ok" class="primary">我知道了，繼續</button></div></form>';
+    d.querySelector('h2').textContent = title;
+    d.querySelector('p').textContent = body;
+    document.body.appendChild(d);
+    d.addEventListener('close', () => { resolve(d.returnValue === 'ok'); d.remove(); }, { once: true });
+    d.showModal();
+  });
+}
 function toggleFs() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});

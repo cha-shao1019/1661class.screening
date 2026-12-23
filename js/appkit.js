@@ -58,8 +58,10 @@ export class CanvasApp {
   }
 }
 
-export const range = (k, label, v, min, max, step, unit = '') =>
-  `<label class="ab-range">${label}<input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${v}"><b>${+(+v).toFixed(2)}${unit}</b></label>`;
+export const range = (k, label, v, min, max, step, unit = '') => {
+  const n = Number.isFinite(+v) ? +v : min;   // 同步來的數值先轉成數字，避免被塞進奇怪的內容
+  return `<label class="ab-range">${label}<input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${n}"><b>${+n.toFixed(2)}${unit}</b></label>`;
+};
 export const btn = (attrs, label, on = false) => `<button type="button" ${attrs} aria-pressed="${on}">${label}</button>`;
 
 /** 共用的字 */

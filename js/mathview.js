@@ -27,6 +27,7 @@ export class MathView {
   constructor(el, state, onChange) {
     this.el = el; this.onChange = onChange;
     this.p = { ...defaultMath(state && state.mode), ...(state || {}) };
+    if (!Array.isArray(this.p.lines)) this.p.lines = Object.values(this.p.lines || {});
     this.editing = -1; this.open = true; this.help = false;
     this.canvas = document.createElement('canvas');
     el.appendChild(this.canvas);
@@ -43,6 +44,7 @@ export class MathView {
   set(state) {
     if (!state || performance.now() - (this.localAt || 0) < 700) return;
     this.p = { ...this.p, ...state };
+    if (this.p.lines && !Array.isArray(this.p.lines)) this.p.lines = Object.values(this.p.lines);
     this.renderPanel(); this.draw();
   }
 
@@ -78,7 +80,7 @@ export class MathView {
       const d = describe(o, res.mode);
       const slider = o.slider && !o.err ? this.#sliderHtml(o) : '';
       return `<li class="mb-row${o.i === this.editing ? ' editing' : ''}${o.err ? ' bad' : ''}" data-i="${o.i}">
-        <button type="button" class="mb-dot" data-a="hide" style="--c:${o.color}" aria-pressed="${!o.hide}" aria-label="${o.hide ? '顯示' : '隱藏'}"></button>
+        <button type="button" class="mb-dot" data-a="hide" style="--c:${/^#[0-9a-fA-F]{3,8}$/.test(o.color) ? o.color : '#2F6FDE'}" aria-pressed="${!o.hide}" aria-label="${o.hide ? '顯示' : '隱藏'}"></button>
         <button type="button" class="mb-src" data-a="edit">${esc(o.src)}<span class="mb-val">${d.err ? '⚠ ' + esc(d.err) : d.text ? '＝ ' + esc(d.text) : ''}</span></button>
         <button type="button" class="mb-del" data-a="del" aria-label="刪除">×</button>
         ${slider}
@@ -110,7 +112,8 @@ export class MathView {
   #sliderHtml(o) {
     const cfg = (this.p.sliders && this.p.sliders[o.name]) || o.sliderCfg || {};
     const v = o.number, span = Math.max(5, Math.ceil(Math.abs(v) * 2));
-    const min = cfg.min ?? Math.min(-span, Math.floor(v)), max = cfg.max ?? Math.max(span, Math.ceil(v)), step = cfg.step ?? 0.1;
+    const num = (x, d) => Number.isFinite(+x) && x !== null && x !== '' ? +x : d;
+    const min = num(cfg.min, Math.min(-span, Math.floor(v))), max = num(cfg.max, Math.max(span, Math.ceil(v))), step = num(cfg.step, 0.1);
     return `<div class="mb-slider"><button type="button" data-a="play" aria-label="播放">${this.playing === o.i ? '❚❚' : '▶'}</button>
       <input type="range" data-s="${o.i}" min="${min}" max="${max}" step="${step}" value="${v}"><span>${min}～${max}</span></div>`;
   }

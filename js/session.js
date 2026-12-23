@@ -16,8 +16,14 @@ export function strokesFor(st, fileId, page) {
   return o ? Object.values(o).filter(Boolean).sort((a, b) => a.ts - b.ts) : [];
 }
 
+// 房間裡的資料別台也寫得進來：編號、名稱、網址都先檢查過才用
+const SAFE_ID = /^[A-Za-z0-9_-]{1,40}$/;
+const SAFE_URL = /^(rtdb:[A-Za-z0-9_]{1,60}|https:\/\/[^\s"'<>]{1,2000}|blob:[^\s"'<>]{1,300}|)$/;
 export function fileList(st) {
-  return Object.entries(st.files || {}).map(([id, f]) => ({ id, ...f })).sort((a, b) => (a.added || 0) - (b.added || 0));
+  return Object.entries(st.files || {})
+    .filter(([id, f]) => SAFE_ID.test(id) && f && typeof f === 'object')
+    .map(([id, f]) => ({ ...f, id, name: String(f.name || '檔案').slice(0, 120), url: SAFE_URL.test(String(f.url || '')) ? f.url || '' : '' }))
+    .sort((a, b) => (a.added || 0) - (b.added || 0));
 }
 
 /** 別台裝置正在寫、還沒放開的筆跡 */

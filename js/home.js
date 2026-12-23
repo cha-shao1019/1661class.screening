@@ -1,3 +1,4 @@
+import './guard.js';
 import { resolveCode, mode } from './channel.js';
 import { store } from './store.js';
 

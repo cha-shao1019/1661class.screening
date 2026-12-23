@@ -114,8 +114,16 @@ export class Viewer {
       el.setAttribute('sandbox', 'allow-scripts');
       el.title = file.name;
       this.ratio = 16 / 9;
-      resolveUrl(file.url).then(u => fetch(u)).then(r => r.text()).then(s => { if (t === this.token) el.srcdoc = withCaptureHelper(s); })
-        .catch(() => { if (t === this.token) el.srcdoc = '<p style="font:16px sans-serif">HTML 讀取失敗</p>'; });
+      // 放進獨立的 frame.html 裡執行（網站的安全政策比較嚴，那一頁另外放寬給老師的 HTML 用）
+      const html = resolveUrl(file.url).then(u => fetch(u)).then(r => r.text()).then(withCaptureHelper)
+        .catch(() => '<p style="font:16px sans-serif">HTML 讀取失敗</p>');
+      const onReady = e => {
+        if (e.source !== el.contentWindow || !e.data || e.data.type !== 'langda-frame-ready') return;
+        html.then(h => { if (t === this.token && el.contentWindow) el.contentWindow.postMessage({ type: 'langda-html', html: h }, '*'); });
+      };
+      addEventListener('message', onReady);
+      el.addEventListener('load', () => setTimeout(() => removeEventListener('message', onReady), 4000), { once: true });
+      el.src = 'frame.html';
     } else if (file.kind === 'converting') {
       el = this.#note('PowerPoint 轉檔中，好了會自動出現…');
       this.ratio = 16 / 9;

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="author" content="鴨到餃">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>後台 · 浪達投影</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="settings admin">
+<header class="top">
+  <a class="brand" href="index.html">浪達投影</a>
+  <span class="top-right"><span class="saved" id="saved" aria-live="polite"></span><a href="settings.html" class="set-btn">回設定</a></span>
+</header>
+<main class="wrap">
+  <h1>後台</h1>
+  <p class="adm-msg" id="msg">確認身分中…</p>
+  <div id="panel" hidden>
+    <nav class="adm-tabs" role="tablist">
+      <button type="button" role="tab" data-tab="wishes" aria-selected="true">願望清單<span id="wishCount"></span></button>
+      <button type="button" role="tab" data-tab="security" aria-selected="false">資安報告<span id="secCount"></span></button>
+    </nav>
+    <section id="tab-wishes">
+      <div class="adm-filter" id="wishFilter"></div>
+      <ul class="adm-list" id="wishes"></ul>
+    </section>
+    <section id="tab-security" hidden>
+      <div class="adm-sum" id="secSum"></div>
+      <div class="adm-filter" id="secFilter"></div>
+      <div class="adm-act"><button type="button" class="line-btn" id="secOld">刪除 30 天前的紀錄</button></div>
+      <ul class="adm-list sec" id="security"></ul>
+    </section>
+  </div>
+</main>
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>

@@ -17,3 +17,15 @@ dialog .switch, dialog .radio { display: flex; align-items: center; gap: 10px; f
 dialog .ghost { background: transparent; border: 1px solid var(--line); }
 dialog .primary { background: var(--orange); border: 1px solid var(--orange); color: var(--orange-ink); font-weight: 700; }
 
+
+/* 上傳前的清單 */
+.up-dlg { width: min(560px, 94vw); }
+.up-limit { margin: 0 0 4px; font-size: 14px; }
+.up-list { list-style: none; margin: 12px 0 16px; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow-y: auto; }
+.up-list li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; display: flex; flex-direction: column; gap: 4px; }
+.up-list li.bad { border-color: #C2410C; }
+.up-list li.warn { border-color: #B5651D; }
+.up-name { font-weight: 700; word-break: break-all; }
+.up-info { color: var(--mute); font-size: 14px; line-height: 1.6; }
+.up-list li.bad .up-info b { color: #FF8A65; }
+.up-sum { margin: 12px 0 0; font-size: 14px; }

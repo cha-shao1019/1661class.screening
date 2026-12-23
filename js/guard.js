@@ -1,0 +1,124 @@
+/* 防護：可疑行為記錄下來給管理員看，並對操作的人提出警告。
+ * 真正的保護在資料庫規則（伺服器端）；這裡是提醒和留紀錄，不能單靠它。 */
+import { firebaseConfig } from './config.js';
+
+const SENT = new Set();
+let count = 0;
+let authInfo = { email: '', token: '' };
+/** 登入後由 auth.js 設定，紀錄才知道是誰 */
+export function setReporter(info) { authInfo = { ...authInfo, ...info }; }
+
+const roomOf = () => new URLSearchParams(location.search).get('room') || (document.body && document.body.dataset.room) || '';
+
+/** 寫一筆紀錄到 security/（只有管理員讀得到）。同一種事件一個分頁只記一次，最多 15 筆 */
+export function report(type, detail = '') {
+  try {
+    const key = type + '|' + String(detail).slice(0, 60);
+    if (SENT.has(key) || count >= 15 || !firebaseConfig || !firebaseConfig.databaseURL || navigator.onLine === false) return;
+    try { if (localStorage.getItem('chalkbridge:forceLocal') || /local=1/.test(location.search)) return; } catch { /* 略過 */ }
+    SENT.add(key); count++;
+    const body = {
+      type: String(type).slice(0, 40),
+      detail: String(detail).slice(0, 300),
+      page: location.pathname.slice(0, 80),
+      room: String(roomOf()).slice(0, 12),
+      ua: navigator.userAgent.slice(0, 200),
+      who: authInfo.email ? authInfo.email.slice(0, 120) : '',
+      at: { '.sv': 'timestamp' }
+    };
+    const url = firebaseConfig.databaseURL.replace(/\/$/, '') + '/security.json' + (authInfo.token ? '?auth=' + encodeURIComponent(authInfo.token) : '');
+    fetch(url, { method: 'POST', body: JSON.stringify(body), keepalive: true, headers: { 'Content-Type': 'application/json' } }).catch(() => {});
+  } catch { /* 紀錄失敗不影響使用 */ }
+}
+
+/* ---------- 對操作的人的警告 ---------- */
+let warned = false;
+function warn(text) {
+  if (warned) return;
+  warned = true;
+  const bar = document.createElement('div');
+  bar.setAttribute('role', 'alert');
+  bar.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2147483647;max-width:min(640px,92vw);padding:12px 18px;border-radius:10px;background:#2B2A27;color:#F6F2EA;font:15px/1.6 "Noto Sans TC",system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);border-left:5px solid #F2994A';
+  bar.textContent = text;
+  const x = document.createElement('button');
+  x.type = 'button'; x.textContent = '知道了';
+  x.style.cssText = 'margin-left:14px;padding:4px 12px;border-radius:6px;border:1px solid #6B665D;background:transparent;color:inherit;font:inherit';
+  x.onclick = () => bar.remove();
+  bar.appendChild(x);
+  (document.body || document.documentElement).appendChild(bar);
+}
+
+const WARN_TOOLS = '偵測到開發人員工具。這個網站的課堂資料受到保護，修改網頁或傳送異常資料的行為會留下紀錄並通知管理員。';
+const WARN_TAMPER = '網頁內容被修改，已經還原。這類行為會留下紀錄並通知管理員。';
+
+/* 主控台的提醒（防止被騙貼上程式碼） */
+try {
+  const big = 'font:700 34px sans-serif;color:#D9480F', mid = 'font:16px sans-serif;line-height:1.7';
+  console.log('%c停一下！', big);
+  console.log('%c這裡是給開發者用的。如果有人叫你在這裡貼上程式碼，那很可能是騙局，會讓對方取得你的課堂資料或帳號。\n浪達投影的資料受到保護，異常操作會留下紀錄。', mid);
+} catch { /* 略過 */ }
+
+/* ---------- 開發人員工具 ---------- */
+let toolsOpen = false;
+function onTools(how) {
+  if (toolsOpen) return;
+  toolsOpen = true;
+  report('devtools', how);
+  warn(WARN_TOOLS);
+}
+// 1. 停靠在視窗旁邊：視窗大小差距突然變大（先記下開頁時的差距，縮放比例不同也不會誤判）
+const isTouch = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+if (!isTouch && window.outerWidth) {
+  const base = { w: outerWidth - innerWidth, h: outerHeight - innerHeight, ow: outerWidth, oh: outerHeight };
+  setInterval(() => {
+    if (toolsOpen || document.hidden) return;
+    const dw = outerWidth - innerWidth - base.w, dh = outerHeight - innerHeight - base.h;
+    const sameWindow = Math.abs(outerWidth - base.ow) < 40 && Math.abs(outerHeight - base.oh) < 40;
+    if (sameWindow && (dw > 160 || dh > 160)) onTools('docked');
+    if (!sameWindow) Object.assign(base, { w: outerWidth - innerWidth, h: outerHeight - innerHeight, ow: outerWidth, oh: outerHeight });
+  }, 1500);
+}
+// 2. 獨立視窗：主控台開著時才會去讀物件的屬性
+try {
+  const probe = /./;
+  probe.toString = () => { onTools('console'); return ''; };
+  setInterval(() => { if (!toolsOpen) console.debug('%c', probe); }, 2500);
+} catch { /* 略過 */ }
+
+/* ---------- 網頁被插入程式 ---------- */
+const OK_SRC = [location.origin, 'https://www.gstatic.com', 'https://apis.google.com', 'https://accounts.google.com'];
+const okScript = el => { const src = el.getAttribute('src') || ''; if (!src) return false; const u = new URL(src, location.href); return OK_SRC.some(o => u.href.startsWith(o)) || /\.(firebaseio\.com|firebasedatabase\.app)$/.test(u.hostname); };
+const okFrame = el => (el.hasAttribute('sandbox') && !/allow-same-origin/.test(el.getAttribute('sandbox'))) || OK_SRC.some(o => (el.src || '').startsWith(o)) || /firebaseapp\.com|google\.com/.test(el.src || '');
+function scrub(node) {
+  if (node.nodeType !== 1) return;
+  const bad = [];
+  const check = el => {
+    if (el.tagName === 'SCRIPT' && !okScript(el)) bad.push(el);
+    else if ((el.tagName === 'IFRAME' || el.tagName === 'OBJECT' || el.tagName === 'EMBED') && !okFrame(el)) bad.push(el);
+    else for (const a of [...el.attributes]) if (/^on/i.test(a.name) || (/^(href|src|action|formaction)$/i.test(a.name) && /^\s*javascript:/i.test(a.value))) { el.removeAttribute(a.name); bad.push(null); }
+  };
+  check(node);
+  node.querySelectorAll && node.querySelectorAll('*').forEach(check);
+  for (const el of bad) if (el) el.remove();
+  if (bad.length) { report('tamper', (node.outerHTML || '').slice(0, 200)); warn(WARN_TAMPER); }
+}
+const start = () => {
+  new MutationObserver(list => {
+    for (const m of list) {
+      if (m.type === 'childList') m.addedNodes.forEach(scrub);
+      else if (m.type === 'attributes' && m.target.nodeType === 1) scrub(m.target);
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['onclick', 'onerror', 'onload', 'onmouseover', 'onfocus', 'onanimationstart', 'onpointerdown', 'href', 'src', 'formaction'] });
+};
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+
+/* ---------- 被別的網站嵌進去（點擊劫持） ---------- */
+try {
+  if (window.top !== window.self) { report('framed', document.referrer.slice(0, 200)); window.top.location = window.self.location.href; }
+} catch { report('framed', 'cross-origin'); document.documentElement.style.display = 'none'; }
+
+/* ---------- 被伺服器拒絕的寫入（有人改過程式或繞過介面） ---------- */
+addEventListener('unhandledrejection', e => {
+  const m = String(e.reason && (e.reason.code || e.reason.message) || e.reason || '');
+  if (/PERMISSION_DENIED|permission[_-]denied/i.test(m)) report('denied', m);
+});

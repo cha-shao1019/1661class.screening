@@ -2,6 +2,7 @@
 //  - 雲端模式：Firebase Realtime Database（跨裝置）
 //  - 示範模式：BroadcastChannel + localStorage（同一個瀏覽器的分頁之間）
 import { firebaseConfig, siteUrl } from './config.js';
+import { gzipBlob, gunzipBlob, fmtSize } from './compress.js';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 // 開發測試用：網址加上 ?local=1 會改用單機示範模式（記在這台瀏覽器），?local=0 改回雲端
@@ -17,7 +18,7 @@ export const mode = firebaseConfig && !forceLocal && navigator.onLine !== false 
 export const publicUrl = path => new URL(path, /androidplatform\.net$/.test(location.hostname) && siteUrl ? siteUrl.replace(/\/?$/, '/') : location.href).href;
 
 let fb;
-async function firebase() {
+export async function firebase() {
   if (fb) return fb;
   const [app, db, st] = await Promise.all([
     import(FB + 'firebase-app.js'),
@@ -25,7 +26,7 @@ async function firebase() {
     import(FB + 'firebase-storage.js')
   ]);
   const a = app.initializeApp(firebaseConfig);
-  fb = { db, st, database: db.getDatabase(a), storage: firebaseConfig.storageBucket ? st.getStorage(a) : null };
+  fb = { app: a, db, st, database: db.getDatabase(a), storage: firebaseConfig.storageBucket ? st.getStorage(a) : null };
   return fb;
 }
 
@@ -42,6 +43,31 @@ function setPath(obj, path, val) {
 
 // 沒有 Storage 時的備用做法：小檔案切成小段存在 Realtime Database（放在房間外面，避免每次同步都重傳）
 const SMALL = 8 * 1024 * 1024;
+
+/* Storage 能不能用：失敗過就一天內不再試（新專案的 Storage 要付費方案才能開） */
+const STORE_KEY = 'loneduck:storage';
+function storageMaybe() { try { const v = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); return !v || v.ok || Date.now() - v.at > 864e5; } catch { return true; } }
+function markStorage(ok) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ok, at: Date.now() })); } catch { /* 略過 */ } }
+
+/** 目前每個檔案能放多大 */
+export function uploadLimit() {
+  if (mode !== 'cloud') return { bytes: 300 * 1024 * 1024, text: '單機示範模式：檔案只在這台裝置上' };
+  const big = firebaseConfig.storageBucket && storageMaybe();
+  return big ? { bytes: SMALL, maybe: 300 * 1024 * 1024, text: `超過 ${fmtSize(SMALL)} 的檔案要 Firebase Storage 有開才能上傳` } : { bytes: SMALL, text: `每個檔案上限 ${fmtSize(SMALL)}（壓縮後）` };
+}
+
+/** 把 Firebase 的錯誤翻成看得懂的原因 */
+export function explainError(err) {
+  const m = String((err && (err.code || '')) + ' ' + (err && err.message || err || ''));
+  if (/PERMISSION_DENIED|permission[_-]denied|storage\/unauthorized/i.test(m)) return '沒有權限寫入。可能是資料庫規則還沒更新，或這個房間已經結束';
+  if (/storage\/(unknown|project-not-found|bucket-not-found)/i.test(m)) return '這個專案沒有開 Firebase Storage，大檔案沒辦法上傳';
+  if (/quota|exceeded/i.test(m)) return 'Firebase 的免費額度用完了，請晚一點再試，或刪掉舊檔案';
+  if (/retry-limit|network|Failed to fetch|offline|disconnect/i.test(m)) return '網路不穩，上傳中斷了。請確認連線後再試一次';
+  if (/canceled/i.test(m)) return '上傳被取消';
+  if (/write.*too (large|big)|max.*size|payload/i.test(m)) return '單次寫入太大，請壓縮後再上傳';
+  if (/檔案|上限|太大/.test(m)) return (err && err.message) || m;
+  return '上傳失敗，請再試一次' + (err && err.code ? `（${err.code}）` : '');
+}
 const CHUNK = 512 * 1024;
 
 function b64(buf) {
@@ -164,7 +190,8 @@ export function resolveUrl(url) {
       if (!meta) throw new Error('檔案已經不存在');
       const parts = await Promise.all(Array.from({ length: meta.n }, (_, i) =>
         f.db.get(f.db.ref(f.database, `blobs/${id}/c${i}`)).then(s => Uint8Array.from(atob(s.val() || ''), c => c.charCodeAt(0)))));
-      return URL.createObjectURL(new Blob(parts, { type: meta.type }));
+      const blob = new Blob(parts, { type: meta.type });
+      return URL.createObjectURL(meta.enc === 'gzip' ? await gunzipBlob(blob, meta.type) : blob);
     })());
   }
   return resolved.get(url);
@@ -224,18 +251,26 @@ export async function openRoom(code, onState) {
       update: u => f.db.update(r, u),
       close: off,
       onDisconnectRemove: path => f.db.onDisconnect(f.db.ref(f.database, `rooms/${code}/${path}`)).remove(),
-      async upload(file, onProgress) {
-        if (f.storage) {
+      /** opts.gzip：放進資料庫時先無損壓縮 */
+      async upload(file, onProgress, opts = {}) {
+        if (f.storage && storageMaybe()) {
           try {
             const p = f.st.ref(f.storage, `rooms/${code}/${Date.now()}_${safeKey(file.name)}`);
             await f.st.uploadBytes(p, file, { contentType: file.type || 'application/octet-stream' });
             return f.st.getDownloadURL(p);
           } catch (err) {
+            // Storage 沒開或沒權限：記住，之後直接用資料庫，不再白等
+            if (/storage\/(unauthorized|unknown|project-not-found|bucket-not-found|retry-limit-exceeded|quota-exceeded|unauthenticated)/.test(err.code || err.message || '')) markStorage(false);
             if (file.size > SMALL) throw err;
           }
         }
-        if (file.size > SMALL) throw new Error('沒有啟用 Firebase Storage 時，檔案要小於 8 MB');
-        return uploadToDb(f, code, file, onProgress);
+        let body = file, extra = {};
+        if (opts.gzip) {
+          const gz = await gzipBlob(file);
+          if (gz && gz.size < file.size) { body = new File([gz], file.name, { type: file.type }); extra = { enc: 'gzip', type: file.type || 'application/octet-stream' }; }
+        }
+        if (body.size > SMALL) throw new Error(`檔案太大：${fmtSize(body.size)}，目前上限是 ${fmtSize(SMALL)}`);
+        return uploadToDb(f, code, body, onProgress, undefined, extra);
       },
       removeBlob: url => removeBlob(f, url)
     };

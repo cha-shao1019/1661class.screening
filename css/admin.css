@@ -1,0 +1,24 @@
+.adm-msg { color: var(--mute); }
+.adm-tabs { display: flex; gap: 8px; margin: 8px 0 20px; border-bottom: 1px solid var(--line); }
+.adm-tabs button { height: 46px; padding: 0 18px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--mute); font-size: 16px; }
+.adm-tabs button[aria-selected="true"] { color: var(--chalk); border-bottom-color: var(--orange); font-weight: 700; }
+.adm-tabs span { margin-left: 6px; font-size: 13px; color: var(--orange); }
+.adm-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.adm-filter button { height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid var(--line); background: transparent; color: var(--chalk); font-size: 13px; }
+.adm-filter button[aria-pressed="true"] { background: var(--chalk); color: var(--slate); }
+.adm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.adm-list li { padding: 14px 16px; border: 1px solid var(--line); border-radius: 6px; display: flex; flex-direction: column; gap: 8px; }
+.adm-who { color: var(--mute); font-size: 13px; display: flex; flex-wrap: wrap; gap: 10px; }
+.adm-text { margin: 0; white-space: pre-wrap; line-height: 1.6; }
+.adm-edit { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.adm-edit select, .adm-edit textarea { background: var(--slate-2); color: var(--chalk); border: 1px solid var(--line); border-radius: 4px; font: 14px/1.5 var(--sans, sans-serif); padding: 8px; }
+.adm-edit textarea { flex: 1; min-width: 220px; min-height: 60px; }
+.adm-sum { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 16px; }
+.adm-sum div { padding: 12px; border: 1px solid var(--line); border-radius: 6px; }
+.adm-sum b { display: block; font: 700 28px var(--kai); }
+.adm-sum span { color: var(--mute); font-size: 13px; }
+.sec li { gap: 4px; }
+.sec .t { font-weight: 700; }
+.sec .t.hi { color: #FF8A65; }
+.sec .d { margin: 0; color: var(--chalk); font: 13px/1.5 ui-monospace, monospace; word-break: break-all; opacity: .85; }
+.adm-act { margin-bottom: 12px; }

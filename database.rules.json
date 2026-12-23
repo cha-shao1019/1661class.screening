@@ -4,7 +4,21 @@
       "$code": {
         ".validate": "$code.matches(/^[0-9]{6}$/)",
         ".read": true,
-        ".write": true
+        ".write": true,
+        "files": {
+          "$fid": {
+            ".validate": "$fid.matches(/^[A-Za-z0-9_-]{1,40}$/)",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 200"
+            },
+            "kind": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "url": {
+              ".validate": "newData.isString() && newData.val().length <= 2100 && newData.val().matches(/^(rtdb:[A-Za-z0-9_]+|https:.*|)$/)"
+            }
+          }
+        }
       }
     },
     "aliases": {
@@ -24,14 +38,20 @@
       "$id": {
         ".read": true,
         ".write": true,
-        ".validate": "$id.matches(/^[0-9]{6}_[a-z0-9]+$/)"
+        ".validate": "$id.matches(/^[0-9]{6}_[a-z0-9]+$/)",
+        "$part": {
+          ".validate": "($part === 'meta' && newData.hasChildren(['n', 'size'])) || ($part.matches(/^c[0-9]{1,4}$/) && newData.isString() && newData.val().length <= 700000)"
+        }
       }
     },
     "shares": {
       ".read": true,
       "$id": {
         ".write": true,
-        ".validate": "$id.matches(/^[0-9]{6}_[a-z0-9]+$/)"
+        ".validate": "$id.matches(/^[0-9]{6}_[a-z0-9]+$/)",
+        "$part": {
+          ".validate": "($part === 'meta' && newData.hasChildren(['n', 'size'])) || ($part.matches(/^c[0-9]{1,4}$/) && newData.isString() && newData.val().length <= 700000)"
+        }
       }
     },
     "convert": {
@@ -40,14 +60,51 @@
         ".write": "!data.exists() && newData.hasChildren(['code', 'fid', 'src', 'name'])"
       }
     },
-    "agent": {
-      ".read": true,
-      ".write": false
-    },
     "export": {
       "$id": {
         ".read": true,
         ".write": "!data.exists() && newData.hasChildren(['code', 'fid', 'src'])"
+      }
+    },
+    "agent": {
+      ".read": true,
+      ".write": false
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "wishes": {
+      ".read": "(auth != null && auth.token.email === 'hankoo5401@gmail.com' && auth.token.email_verified === true) || (auth != null && query.orderByChild === 'uid' && query.equalTo === auth.uid)",
+      ".indexOn": [
+        "uid",
+        "at"
+      ],
+      "$id": {
+        ".write": "(auth != null && auth.token.email === 'hankoo5401@gmail.com' && auth.token.email_verified === true) || (auth != null && !data.exists() && newData.child('uid').val() === auth.uid) || (auth != null && data.child('uid').val() === auth.uid && !newData.exists())",
+        ".validate": "newData.hasChildren(['uid', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length <= 1000",
+        "status": {
+          ".validate": "newData.val() === 'open' || newData.val() === 'doing' || newData.val() === 'done' || newData.val() === 'declined'"
+        },
+        "reply": {
+          ".validate": "(auth != null && auth.token.email === 'hankoo5401@gmail.com' && auth.token.email_verified === true) && newData.isString() && newData.val().length <= 1000"
+        },
+        "replyAt": {
+          ".validate": "(auth != null && auth.token.email === 'hankoo5401@gmail.com' && auth.token.email_verified === true)"
+        }
+      }
+    },
+    "security": {
+      ".read": "auth != null && auth.token.email === 'hankoo5401@gmail.com' && auth.token.email_verified === true",
+      ".indexOn": [
+        "at",
+        "type"
+      ],
+      "$id": {
+        ".write": "(!data.exists() && newData.exists()) || ((auth != null && auth.token.email === 'hankoo5401@gmail.com' && auth.token.email_verified === true) && !newData.exists())",
+        ".validate": "newData.hasChildren(['type', 'at']) && newData.child('type').isString() && newData.child('type').val().length <= 40 && newData.child('at').val() <= now + 60000 && (!newData.child('detail').exists() || newData.child('detail').val().length <= 300) && (!newData.child('ua').exists() || newData.child('ua').val().length <= 200)"
       }
     }
   }

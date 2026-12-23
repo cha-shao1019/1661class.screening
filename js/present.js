@@ -1,4 +1,6 @@
-import { openRoom } from './channel.js';
+import './guard.js';
+import { onUser } from './auth.js';
+import { openRoom, mode } from './channel.js';
 import { initLesson, setRoom, setState, uploadFiles, renderFiles, fileListClick, askDownload, endClass } from './lesson.js';
 import { store, nowClass, classLabel, toast } from './store.js';
 import { icon } from './icons.js';
@@ -201,3 +203,6 @@ openRoom(code, render).then(r => {
   room.update({ 'meta/presenter': { name: myName, at: Date.now() } });
 }).catch(err => toast('連線失敗：' + err.message, 6000));
 
+
+// 老師有登入過：取得班級課表（筆記檔名會帶上班級）
+if (mode === 'cloud') onUser(() => {});

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTML</title>
+<style>html,body{margin:0;height:100%;background:#fff}</style>
+</head>
+<body>
+<script>
+/* 老師上傳的 HTML 在這裡跑：沙盒、獨立來源，碰不到浪達投影的資料。
+   網站本身用嚴格的安全政策，這一頁另外放寬，HTML 裡的程式和外部函式庫才能正常執行。 */
+addEventListener('message', function (e) {
+  if (e.source !== parent || !e.data || e.data.type !== 'langda-html') return;
+  document.open();
+  document.write(String(e.data.html));
+  document.close();
+}, { once: false });
+parent.postMessage({ type: 'langda-frame-ready' }, '*');
+</script>
+</body>
+</html>

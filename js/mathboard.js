@@ -444,7 +444,7 @@ export function compute(state) {
   const mode = state.mode === '3d' ? '3d' : '2d';
   const lines = state.lines || [];
   const env = { vars: new Map(), funcs: new Map(), mode, local: null };
-  const objs = lines.map((ln, i) => ({ i, src: ln.s || '', hide: !!ln.hide, color: ln.color || PALETTE[i % PALETTE.length], done: false }));
+  const objs = (Array.isArray(lines) ? lines : Object.values(lines || {})).slice(0, 200).map((ln, i) => ({ i, src: String((ln && ln.s) || '').slice(0, 400), hide: !!(ln && ln.hide), color: ln && /^#[0-9a-fA-F]{3,8}$/.test(ln.color) ? ln.color : PALETTE[i % PALETTE.length], done: false }));
   const seen = new Set();
   for (const o of objs) {
     try { classify(o, mode); } catch (e) { o.err = e.message; o.done = true; }

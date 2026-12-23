@@ -1,5 +1,9 @@
 /* 一堂課的共用功能：上傳、檔案清單、匯出筆記、結束放映。投影端和放映端都用。 */
-import { saveArchive, mode, shareNotes, sweepShares, agentAge, uploadRaw, queueConvert, queueExport, watchExport, resolveUrl } from './channel.js';
+import { estimate, fmtSize } from './compress.js';
+import { inApp, call } from './appbridge.js';
+import { myClassNow } from './auth.js';
+import { report } from './guard.js';
+import { uploadLimit, explainError, saveArchive, mode, shareNotes, sweepShares, agentAge, uploadRaw, queueConvert, queueExport, watchExport, resolveUrl } from './channel.js';
 import { store, uid, nowClass, toast } from './store.js';
 import { renderPageCanvas, loadPdf } from './viewer.js';
 import { drawStroke } from './ink.js';
@@ -24,6 +28,19 @@ const DIALOGS = `<dialog id="dlDlg">
   </form>
 </dialog>
 
+<dialog id="upDlg" class="up-dlg">
+  <form method="dialog">
+    <h2>上傳檔案</h2>
+    <p class="up-limit" id="upLimit"></p>
+    <ul class="up-list" id="upList"></ul>
+    <label class="switch"><input type="checkbox" id="upZip" checked>壓縮後上傳（建議）</label>
+    <p class="up-sum" id="upSum"></p>
+    <div class="dlg-actions">
+      <button value="cancel" class="ghost">取消</button>
+      <button value="ok" class="primary" id="upGo">上傳</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="pptDlg">
   <form method="dialog">
     <h2>上傳 PowerPoint</h2>
@@ -81,23 +98,77 @@ export function setState(st) { S = st; }
 const KIND = { pdf: 'PDF', image: '圖片', video: '影片', audio: '音訊', html: '網頁', board: '白板', solid: '立體', math: '數學', periodic: '化學', physics: '物理', globe: '地理', prob: '數學', converting: '轉檔中', error: '失敗' };
 /** 上傳本機檔案（投影端、放映端都用這個） */
 export async function uploadFiles(list) {
+  if (!list.length) return;
+  toast('檢查檔案中…', 20000);
+  // 先檢查格式、估計壓縮後大小，列出來讓老師決定
+  const items = [];
   for (const file of list) {
     const r = await checkFile(file);
-    if (!r.ok) { toast(`${file.name}：${r.reason}`, 5000); continue; }
+    const it = { file, r, est: null };
+    if (r.ok && r.kind !== 'pptx') it.est = await estimate(file, r.kind);
+    if (!r.ok) report('file-rejected', `${file.name}：${r.reason}`);
+    items.push(it);
+  }
+  toast('', 1);
+  const go = await askUpload(items);
+  if (!go) return;
+  for (const it of items) {
+    const { file, r, est } = it;
+    if (!r.ok || it.tooBig) continue;
     if (r.kind === 'pptx') { await uploadPpt(file); continue; }
     try {
+      const zip = go.zip && est && est.est < est.orig;
+      const body = zip && est.file ? est.file : file;
       toast(`上傳中：${file.name}`, 60000);
-      const url = await room.upload(file, p => toast(`上傳中：${file.name}　${Math.round(p * 100)}%`, 60000));
+      const url = await room.upload(body, p => toast(`上傳中：${file.name}　${Math.round(p * 100)}%`, 60000), { gzip: zip && est.gzip });
       const id = uid();
-      const u = { [`files/${id}`]: { name: file.name, kind: r.kind, url, size: file.size, pages: 1, added: Date.now() } };
+      const u = { [`files/${id}`]: { name: file.name, kind: r.kind, url, size: body.size, pages: 1, added: Date.now() } };
       if (!currentFile(S)) u.current = { fileId: id, page: 0 };
       await room.update(u);
       toast(`已加入：${file.name}`);
     } catch (err) {
-      toast(`上傳失敗：${err.message}`, 6000);
+      toast(`${file.name} 沒有上傳：${explainError(err)}`, 7000);
     }
   }
 }
+
+/** 上傳前的清單：大小、壓縮後大約多大、能不能放 */
+function askUpload(items) {
+  return new Promise(resolve => {
+    const dlg = $('upDlg'), lim = uploadLimit();
+    $('upLimit').textContent = lim.text;
+    const render = () => {
+      const zip = $('upZip').checked;
+      let total = 0, n = 0;
+      $('upList').innerHTML = items.map(it => {
+        const { file, r, est } = it;
+        const size = est ? (zip ? est.est : est.orig) : file.size;
+        it.tooBig = r.ok && r.kind !== 'pptx' && size > (lim.maybe || lim.bytes);
+        const warnBig = r.ok && !it.tooBig && size > lim.bytes;
+        let line, cls = '';
+        if (!r.ok) { line = esc(r.reason); cls = 'bad'; }
+        else if (r.kind === 'pptx') { line = `${fmtSize(file.size)}・會交給總電腦轉成 PDF`; }
+        else {
+          const saved = est && est.est < est.orig ? `→ 壓縮後約 ${fmtSize(est.est)}（少 ${Math.round((1 - est.est / est.orig) * 100)}%，${esc(est.method)}）` : `・${esc((est && est.note) || '不需要壓縮')}`;
+          line = `${fmtSize(file.size)} ${saved}`;
+          if (it.tooBig) { line += `<br><b>太大，沒辦法上傳：</b>超過上限 ${fmtSize(lim.maybe || lim.bytes)}。${r.kind === 'video' ? '請先把影片轉成較小的檔案（例如 720p）。' : r.kind === 'pdf' ? '可以先把 PDF 分成幾份。' : ''}`; cls = 'bad'; }
+          else if (warnBig) { line += `<br>超過 ${fmtSize(lim.bytes)}，只有 Firebase Storage 有開時才放得上去`; cls = 'warn'; }
+        }
+        if (r.ok && !it.tooBig) { total += size; n++; }
+        return `<li class="${cls}"><span class="up-name">${esc(file.name)}</span><span class="up-info">${line}</span></li>`;
+      }).join('');
+      $('upSum').textContent = n ? `共 ${n} 個檔案，約 ${fmtSize(total)}` : '沒有可以上傳的檔案';
+      $('upGo').disabled = !n;
+      $('upZip').closest('label').hidden = !items.some(it => it.est && it.est.est < it.est.orig);
+    };
+    $('upZip').onchange = render;
+    render();
+    dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok' ? { zip: $('upZip').checked } : null), { once: true });
+    dlg.returnValue = '';
+    dlg.showModal();
+  });
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** PowerPoint：上傳原始檔，交給總電腦用 PowerPoint 轉成 PDF，備忘稿會放進備註 */
 /** 上傳 PowerPoint 前先說明會發生什麼事；回傳 true 表示要繼續 */
@@ -210,6 +281,9 @@ export function notesName() {
   parts.push((S.meta && S.meta.screen && S.meta.screen.alias) || code);
   const c = nowClass();
   if (c) { parts.push(`第${c.period}節`); if (c.subject) parts.push(c.subject); }
+  // 老師有登入、填過班級課表：加上班級
+  const cls = myClassNow();
+  if (cls) parts.push(cls);
   const first = fileList(S).find(f => f.kind !== 'board' && !APPS[f.kind]);
   if (first) parts.push(first.name.replace(/\.[^.]+$/, '').slice(0, 30));
   notesNameCache = parts.map(p => String(p).replace(/[\\/:*?"<>|#&]+/g, ' ').trim()).filter(Boolean).join('_') + '.pdf';
@@ -251,11 +325,11 @@ function loadScript(src) {
 
 function saveBlob(blob, name) {
   // 安卓 App 裡的網頁不能直接下載，交給 App 存到「下載」資料夾
-  if (window.LangdaApp && window.LangdaApp.saveFile) {
+  if (inApp) {
     const r = new FileReader();
-    r.onload = () => {
-      const ok = window.LangdaApp.saveFile(name, blob.type || 'application/octet-stream', String(r.result).split(',')[1] || '');
-      toast(ok ? `已存到「下載」資料夾：${name}` : '存檔失敗', 5000);
+    r.onload = async () => {
+      const res = await call('saveFile', { name, mime: blob.type || 'application/octet-stream', data: String(r.result).split(',')[1] || '' });
+      toast(res.ok ? `已存到「下載／浪達投影」：${name}` : '存檔失敗', 5000);
     };
     r.readAsDataURL(blob);
     return;

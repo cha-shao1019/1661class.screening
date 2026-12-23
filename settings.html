@@ -56,6 +56,30 @@
     </div>
   </section>
 
+  <section class="set" id="acctSet">
+    <div><h2>老師帳號</h2><p class="why">選用。登入後，班級課表、筆的顏色等設定會跟著帳號走，換一台裝置登入就能套用。不登入也能正常上課。</p></div>
+    <div class="acct">
+      <div id="acctOut">
+        <button type="button" class="g-btn" id="gIn">用 Google 登入</button>
+        <p class="acct-msg" id="acctMsg" hidden></p>
+      </div>
+      <div id="acctIn" hidden>
+        <p class="acct-who"><b id="acctName"></b><span id="acctMail"></span></p>
+        <div class="acct-row">
+          <button type="button" class="line-btn" id="pSave">把這台的設定存到帳號</button>
+          <button type="button" class="line-btn" id="pApply">套用帳號裡的設定</button>
+          <a class="line-btn admin-link" id="adminLink" href="admin.html" hidden>進入後台</a>
+          <button type="button" class="line-btn" id="gOut">登出</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="set" id="classSet" hidden>
+    <div><h2>我的班級課表</h2><p class="why">填每一節要去哪一班（例如 301）。在投影端上課時，筆記檔名會帶上班級。節次時間跟上面的「課表」一樣。</p></div>
+    <div class="sched"><table><thead><tr><th></th><th>一</th><th>二</th><th>三</th><th>四</th><th>五</th></tr></thead><tbody id="classes"></tbody></table></div>
+  </section>
+
   <section class="set" id="appSet">
     <div><h2>安卓 App</h2><p class="why">裝在大屏上：全螢幕、沒網路也能開，還能截整個螢幕、錄影、在任何 App 裡用側邊按鈕截圖。</p></div>
     <div class="app-dl">
@@ -66,6 +90,14 @@
         <li>打開下載好的檔案。第一次會問要不要允許「安裝不明來源的應用程式」，選允許。</li>
         <li>裝好後桌面會有「浪達投影」。之後有新版，用同樣方式下載安裝，會直接更新。</li>
       </ol>
+    </div>
+  </section>
+
+  <section class="set" id="wishSet" hidden>
+    <div><h2>願望清單</h2><p class="why">希望浪達投影多什麼功能、哪裡不好用，寫在這裡。管理員看到會回覆。</p></div>
+    <div class="wish">
+      <form id="wishForm"><textarea id="wishText" maxlength="1000" rows="3" placeholder="例如：希望可以一次匯出整學期的筆記"></textarea><button type="submit" class="g-btn">送出</button></form>
+      <ul class="wish-list" id="wishList"></ul>
     </div>
   </section>
 

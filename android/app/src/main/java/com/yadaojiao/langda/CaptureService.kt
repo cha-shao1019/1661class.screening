@@ -174,10 +174,10 @@ class CaptureService : Service() {
             rec.start()
             recorder = rec
             recording = true
-            MainActivity.current?.js("window.langdaOnRecord && window.langdaOnRecord('start', '')")
+            Bridge.push(org.json.JSONObject().put("event", "record").put("state", "start"))
         } catch (e: Exception) {
             rec.release()
-            MainActivity.current?.js("window.langdaOnRecord && window.langdaOnRecord('error', '${(e.message ?: "").replace("'", " ")}')")
+            Bridge.push(org.json.JSONObject().put("event", "record").put("state", "error").put("name", e.message ?: ""))
             cleanup()
         }
     }
@@ -200,7 +200,7 @@ class CaptureService : Service() {
             f.delete()
         }
         val state = if (name.isNotEmpty()) "saved" else "error"
-        MainActivity.current?.js("window.langdaOnRecord && window.langdaOnRecord('$state', '${if (name.isNotEmpty()) name else "沒有錄到內容"}')")
+        Bridge.push(org.json.JSONObject().put("event", "record").put("state", state).put("name", if (name.isNotEmpty()) name else "沒有錄到內容"))
         cleanup()
     }
 

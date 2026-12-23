@@ -381,23 +381,24 @@ export class SolidView {
     this.canvas.addEventListener('pointercancel', up);
   }
   renderBar() {
+    if (!SHAPES[this.p.shape]) this.p.shape = 'cube';
     const p = this.p, sh = SHAPES[p.shape];
     if (this.barOpen == null) this.barOpen = true;
     this.bar.classList.toggle('closed', !this.barOpen);
     this.bar.innerHTML = this.barOpen ? `
       <div class="sb-row">${Object.entries(SHAPES).map(([k, v]) => `<button type="button" data-shape="${k}" aria-pressed="${k === p.shape}">${v.label}</button>`).join('')}</div>
       <div class="sb-row">
-        ${sh.dims.map(([k, label]) => `<label class="sb-range">${label}<input type="range" min="1" max="8" step="0.5" value="${p[k]}" data-dim="${k}"><b>${p[k]}</b></label>`).join('')}
+        ${sh.dims.map(([k, label]) => `<label class="sb-range">${label}<input type="range" min="1" max="8" step="0.5" value="${+p[k] || 1}" data-dim="${k}"><b>${+p[k] || 1}</b></label>`).join('')}
       </div>
       <div class="sb-row">
         ${mesh_hasNames(p.shape) ? `<button type="button" data-flag="labels" aria-pressed="${!!p.labels}">頂點</button>` : ''}
         <button type="button" data-flag="lengths" aria-pressed="${!!p.lengths}">長度</button>
         ${p.shape !== 'sphere' ? `<button type="button" data-act="unfold" aria-pressed="${p.unfold > 0.5}">${p.unfold > 0.5 ? '摺回去' : '展開圖'}</button>
-        <label class="sb-range">展開<input type="range" min="0" max="1" step="0.01" value="${p.unfold}" data-dim="unfold"></label>` : ''}
+        <label class="sb-range">展開<input type="range" min="0" max="1" step="0.01" value="${+p.unfold || 0}" data-dim="unfold"></label>` : ''}
       </div>
       <div class="sb-row">
         <span class="sb-lab">截面</span>${Object.entries(SECTIONS).map(([k, v]) => `<button type="button" data-sec="${k}" aria-pressed="${(p.section || 'off') === k}">${v}</button>`).join('')}
-        ${p.section && p.section !== 'off' ? `<label class="sb-range">位置<input type="range" min="0" max="1" step="0.01" value="${p.cut}" data-dim="cut"></label>` : ''}
+        ${p.section && p.section !== 'off' ? `<label class="sb-range">位置<input type="range" min="0" max="1" step="0.01" value="${+p.cut || 0.5}" data-dim="cut"></label>` : ''}
       </div>
       <button type="button" class="sb-toggle" data-act="bar" aria-label="收起控制列">收起</button>` :
       '<button type="button" class="sb-toggle" data-act="bar" aria-label="打開控制列">調整</button>';

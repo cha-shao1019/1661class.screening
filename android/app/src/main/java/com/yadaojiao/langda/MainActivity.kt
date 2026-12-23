@@ -64,7 +64,8 @@ class MainActivity : Activity() {
             builtInZoomControls = false
             textZoom = 100
         }
-        web.addJavascriptInterface(Bridge(this), "LangdaApp")
+        // 橋只開給 App 內建的網頁（見 Bridge.kt）
+        Bridge(this).install(web)
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url
@@ -188,7 +189,10 @@ class MainActivity : Activity() {
         val path = intent?.getStringExtra(EXTRA_CAPTURE) ?: return
         intent.removeExtra(EXTRA_CAPTURE)
         try {
-            val f = File(path)
+            // 只接受自己截的圖：一定要在 App 的暫存資料夾、檔名符合，別的 App 傳來的路徑一律不讀
+            val f = File(path).canonicalFile
+            val dir = cacheDir.canonicalFile
+            if (f.parentFile != dir || !Regex("^(capture|edge)_\\d{10,16}\\.jpg$").matches(f.name) || f.length() > 30L * 1024 * 1024) return
             pendingCapture = Base64.encodeToString(f.readBytes(), Base64.NO_WRAP)
             f.delete()
         } catch (_: Exception) {
@@ -207,6 +211,8 @@ class MainActivity : Activity() {
             return
         }
         pendingCapture = null
+        // base64 只有 A-Z a-z 0-9 + / =，不會跳出字串
+        if (!Regex("^[A-Za-z0-9+/=]*$").matches(b64)) return
         web.evaluateJavascript("window.langdaOnCapture && window.langdaOnCapture('$b64')", null)
     }
 
