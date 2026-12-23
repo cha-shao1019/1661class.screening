@@ -15,7 +15,7 @@
               ".validate": "newData.isString() && newData.val().length <= 20"
             },
             "url": {
-              ".validate": "newData.isString() && newData.val().length <= 2100 && newData.val().matches(/^(rtdb:[A-Za-z0-9_]+|https:.*|)$/)"
+              ".validate": "newData.isString() && newData.val().length <= 2100 && (newData.val() === '' || newData.val().beginsWith('rtdb:') || newData.val().beginsWith('https:'))"
             }
           }
         }
