@@ -130,13 +130,13 @@ export function makeSession(room, getState) {
         [`view/${slot}`]: null
       });
     },
-    /** 新增一頁立體圖形 */
-    addSolid(params, slot = 'current') {
+    /** 新增一頁會動的頁面（立體圖形、數學繪圖、各科工具）；def 來自 apps.js */
+    addApp(kind, def, slot = 'current', state = def.initial()) {
       const st = getState();
-      const n = Object.values(st.files || {}).filter(f => f.kind === 'solid').length + 1;
+      const n = Object.values(st.files || {}).filter(f => f.kind === kind).length + 1;
       const id = uid();
       room.update({
-        [`files/${id}`]: { name: n > 1 ? `立體圖形 ${n}` : '立體圖形', kind: 'solid', url: '', pages: 1, added: Date.now(), solid: params },
+        [`files/${id}`]: { name: n > 1 ? `${def.label} ${n}` : def.label, kind, url: '', pages: 1, added: Date.now(), [def.field]: state },
         [slot]: { fileId: id, page: 0 },
         [`view/${slot}`]: null
       });

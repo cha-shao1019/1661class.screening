@@ -5,6 +5,7 @@ import { renderPageCanvas, loadPdf } from './viewer.js';
 import { drawStroke } from './ink.js';
 import { icon } from './icons.js';
 import { checkFile } from './files.js';
+import { APPS } from './apps.js';
 import { currentFile, strokesFor, fileList, pk } from './session.js';
 
 const $ = id => document.getElementById(id);
@@ -77,7 +78,7 @@ export function setRoom(r) { room = r; }
 export function setState(st) { S = st; }
 
 /* ---------- 檔案 ---------- */
-const KIND = { pdf: 'PDF', image: '圖片', video: '影片', audio: '音訊', html: '網頁', board: '白板', solid: '立體', converting: '轉檔中', error: '失敗' };
+const KIND = { pdf: 'PDF', image: '圖片', video: '影片', audio: '音訊', html: '網頁', board: '白板', solid: '立體', math: '數學', periodic: '化學', physics: '物理', globe: '地理', prob: '數學', converting: '轉檔中', error: '失敗' };
 /** 上傳本機檔案（投影端、放映端都用這個） */
 export async function uploadFiles(list) {
   for (const file of list) {
@@ -181,7 +182,7 @@ export async function buildNotesPdf(all = false) {
   for (const f of fileList(S)) {
     const byPage = (S.strokes && S.strokes[f.id]) || {};
     let pages = Object.keys(byPage).map(k => +k.slice(1));
-    if (all && ['pdf', 'image', 'board', 'solid'].includes(f.kind)) pages = pages.concat(Array.from({ length: f.kind === 'image' ? 1 : f.pages || 1 }, (_, i) => i));
+    if (all && (['pdf', 'image', 'board'].includes(f.kind) || APPS[f.kind])) pages = pages.concat(Array.from({ length: f.kind === 'image' ? 1 : f.pages || 1 }, (_, i) => i));
     pages = [...new Set(pages)].sort((a, b) => a - b);
     for (const p of pages) {
       const strokes = strokesFor(S, f.id, p);
@@ -209,7 +210,7 @@ export function notesName() {
   parts.push((S.meta && S.meta.screen && S.meta.screen.alias) || code);
   const c = nowClass();
   if (c) { parts.push(`第${c.period}節`); if (c.subject) parts.push(c.subject); }
-  const first = fileList(S).find(f => f.kind !== 'board' && f.kind !== 'solid');
+  const first = fileList(S).find(f => f.kind !== 'board' && !APPS[f.kind]);
   if (first) parts.push(first.name.replace(/\.[^.]+$/, '').slice(0, 30));
   notesNameCache = parts.map(p => String(p).replace(/[\\/:*?"<>|#&]+/g, ' ').trim()).filter(Boolean).join('_') + '.pdf';
   setTimeout(() => { notesNameCache = null; }, 5000);

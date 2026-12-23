@@ -10,7 +10,8 @@ import { CastReceiver, snapshotFile } from './cast.js';
 import { initLesson, setRoom, setState, uploadFiles, renderFiles, fileListClick, askDownload, endClass } from './lesson.js';
 import { ACCEPT } from './files.js';
 import { Instruments } from './instruments.js';
-import { defaultSolid } from './solid.js';
+import { Widgets } from './widgets.js';
+import { APPS } from './apps.js';
 
 const $ = id => document.getElementById(id);
 
@@ -275,10 +276,13 @@ const insts = new Instruments($('instLayer'), {
   },
   onChange: () => { if (!$('menu').hidden) renderMenu(); }
 });
+const widgets = new Widgets($('instLayer'), { onChange: () => { if (!$('menu').hidden) renderMenu(); } });
 $('menuBtn').innerHTML = icon('menu', 28);
 $('screenFile').accept = ACCEPT;
 $('screenFile').addEventListener('change', e => { const list = [...e.target.files]; e.target.value = ''; closeMenu(); uploadFiles(list); });
-const PAGES = [['board', '白板', null], ['grid', '方格紙', 'grid'], ['axes', '座標紙', 'axes'], ['cube', '立體圖形', 'solid']];
+const PAGES = [['board', '白板', null], ['grid', '方格紙', 'grid'], ['axes', '座標紙', 'axes']];
+const SUBJECTS = [['graph', '數學繪圖', 'app:math'], ['cube', '立體圖形', 'app:solid'], ['table', '週期表', 'app:periodic'], ['atom', '物理模擬', 'app:physics'], ['globe', '地球儀', 'app:globe'], ['dice', '機率模擬', 'app:prob']];
+const CLASS_TOOLS = [['timer', '計時器'], ['stopwatch', '碼表'], ['picker', '抽號'], ['groups', '分組'], ['score', '計分板']];
 const INSTS = [['ruler', '直尺'], ['protractor', '量角器'], ['square45', '三角板 45°'], ['square30', '三角板 30°'], ['compass', '圓規']];
 // 在安卓 App 裡才有：截整個螢幕、錄影、側邊按鈕
 const app = window.LangdaApp || null;
@@ -292,6 +296,8 @@ function renderMenu() {
       <ul class="menu-files" id="menuFiles"></ul>
     </section>
     <section><h3>新增頁面</h3><div class="grid">${PAGES.map(([ic, label, bg]) => tile(`data-page="${bg || ''}"`, ic, label)).join('')}</div></section>
+    <section><h3>數學與自然</h3><div class="grid">${SUBJECTS.map(([ic, label, bg]) => tile(`data-page="${bg}"`, ic, label)).join('')}</div></section>
+    <section><h3>課堂工具</h3><div class="grid">${CLASS_TOOLS.map(([k, label]) => tile(`data-widget="${k}"`, k, label, widgets.has(k))).join('')}</div></section>
     <section><h3>教具</h3><div class="grid">${INSTS.map(([k, label]) => tile(`data-inst="${k}"`, k, label, insts.has(k))).join('')}</div></section>
     ${app ? `<section><h3>這台大屏</h3><div class="grid">
       ${tile('data-app="shot"', 'snap', '截整個螢幕')}
@@ -330,11 +336,13 @@ $('menu').addEventListener('click', e => {
   if ('page' in b.dataset) {
     closeMenu();
     const slot = S.side ? focus : 'current';
-    if (b.dataset.page === 'solid') session.addSolid(defaultSolid('cube'), slot);
+    const pg = b.dataset.page;
+    if (pg.startsWith('app:')) session.addApp(pg.slice(4), APPS[pg.slice(4)], slot);
     else session.addBoard(slot, b.dataset.page || null);
     return;
   }
   if (b.dataset.inst) { insts.toggle(b.dataset.inst); closeMenu(); }
+  if (b.dataset.widget) { widgets.toggle(b.dataset.widget); closeMenu(); }
   if (b.dataset.app && app) {
     closeMenu();
     if (b.dataset.app === 'shot') app.captureScreen();

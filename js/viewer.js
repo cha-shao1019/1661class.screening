@@ -3,7 +3,7 @@ import * as pdfjs from '../vendor/pdfjs/pdf.min.mjs';
 import { resolveUrl } from './channel.js';
 import { withCaptureHelper } from './capture.js';
 import { paperSvg, drawPaper } from './paper.js';
-import { SolidView, drawSolid } from './solid.js';
+import { APPS } from './apps.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -35,9 +35,9 @@ async function paintPage(doc, page, cssWidth) {
 }
 
 export class Viewer {
-  constructor(stage, { pad = 0, muted = false, onLayout, onPages, onMedia, onSolid } = {}) {
+  constructor(stage, { pad = 0, muted = false, onLayout, onPages, onMedia, onApp } = {}) {
     this.stage = stage;
-    Object.assign(this, { pad, muted, onLayout, onPages, onMedia, onSolid });
+    Object.assign(this, { pad, muted, onLayout, onPages, onMedia, onApp });
     this.sheet = document.createElement('div');
     this.sheet.className = 'sheet';
     this.sheet.hidden = true;
@@ -52,7 +52,7 @@ export class Viewer {
     const key = file ? `${file.id}|${file.kind}|${file.url}|${file.kind === 'pdf' ? page : 0}` : null;
     if (key === this.key) {
       // 立體圖形：別台改了角度、形狀，只更新畫面
-      if (file && file.kind === 'solid' && this.mediaEl && this.mediaEl.solid) this.mediaEl.solid.set(file.solid);
+      if (file && APPS[file.kind] && this.mediaEl && this.mediaEl.app) this.mediaEl.app.set(file[APPS[file.kind].field]);
       return;
     }
     this.key = key;
@@ -126,10 +126,12 @@ export class Viewer {
       el = document.createElement('div');
       if (file.bg) el.innerHTML = paperSvg(file.bg);
       this.ratio = 16 / 9;
-    } else if (file.kind === 'solid') {
+    } else if (APPS[file.kind]) {
+      const A = APPS[file.kind];
       el = document.createElement('div');
+      el.classList.add('media-app');
       this.ratio = 16 / 9;
-      el.solid = new SolidView(el, file.solid, p => this.onSolid && this.onSolid(file.id, p));
+      el.app = new A.View(el, file[A.field], s => this.onApp && this.onApp(file.id, A.field, s));
     }
     el.classList.add('media', 'media-' + file.kind);
     if (old) old.remove();
@@ -272,7 +274,7 @@ export async function renderPageCanvas(file, page, width = 1600) {
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, c.width, c.height);
   if (file.kind === 'board' && file.bg) await drawPaper(ctx, file.bg, c.width, c.height);
-  if (file.kind === 'solid') { ctx.fillStyle = '#FDFBF7'; ctx.fillRect(0, 0, c.width, c.height); drawSolid(ctx, c.width, c.height, file.solid || {}); }
+  if (APPS[file.kind]) APPS[file.kind].draw(ctx, c.width, c.height, file[APPS[file.kind].field]);
   else if (file.kind !== 'board') {
     ctx.fillStyle = '#8A857C';
     ctx.font = '28px sans-serif';

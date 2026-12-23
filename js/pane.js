@@ -1,6 +1,7 @@
 // 一個畫面位置：檔案顯示 + 批註層 + 縮放捲動手勢。並排時會有兩個。
 import { Viewer } from './viewer.js';
 import { Ink } from './ink.js';
+import { APPS } from './apps.js';
 import { fileAt, strokesFor, liveFor } from './session.js';
 
 export class Pane {
@@ -16,7 +17,7 @@ export class Pane {
       onLayout: (w, h) => this.ink.resize(w, h),
       onPages: n => { const f = this.file; if (f && f.pages !== n) session.room.update({ [`files/${f.id}/pages`]: n }); },
       onMedia: m => session.media(m, this.file && this.file.id),
-      onSolid: (id, p) => session.room.update({ [`files/${id}/solid`]: p })
+      onApp: (id, field, s) => session.room.update({ [`files/${id}/${field}`]: s })
     });
     this.ink = new Ink(this.viewer.sheet, {
       onCommit: s => session.commit(s, slot),
@@ -76,7 +77,7 @@ export class Pane {
 
   #down(e) {
     // 立體圖形在「操作」時用手指轉，不拿來捲動
-    if (this.file && this.file.kind === 'solid' && !this.ink.tool) return;
+    if (this.file && APPS[this.file.kind] && !this.ink.tool) return;
     const track = e.pointerType === 'touch' || !this.ink.tool;
     if (!track) return;
     this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
