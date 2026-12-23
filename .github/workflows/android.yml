@@ -30,8 +30,21 @@ jobs:
           mkdir -p android/app/src/main/assets/www
           rsync -a --exclude android --exclude agent --exclude .git --exclude .github --exclude samples --exclude README.md ./ android/app/src/main/assets/www/
 
+      - name: 準備簽名金鑰
+        env:
+          KS: ${{ secrets.LANGDA_KEYSTORE }}
+        run: |
+          if [ -z "$KS" ]; then
+            echo "::error::還沒設定簽名金鑰。請到 repo 的 Settings > Secrets and variables > Actions 加上 LANGDA_KEYSTORE 和 LANGDA_KEYSTORE_PASSWORD"
+            exit 1
+          fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/langda.keystore"
+          echo "LANGDA_KEYSTORE_FILE=$RUNNER_TEMP/langda.keystore" >> "$GITHUB_ENV"
+
       - name: 打包
         working-directory: android
+        env:
+          LANGDA_KEYSTORE_PASSWORD: ${{ secrets.LANGDA_KEYSTORE_PASSWORD }}
         run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: 改檔名

@@ -81,3 +81,8 @@ body.home { height: 100vh; height: 100dvh; overflow: hidden; }
 .pad-result { margin: 0; font-size: 16px; }
 .pad-result.ok { color: var(--orange); font-weight: 500; }
 .credit { margin: 8px 0 0; padding-top: 24px; border-top: 1px solid var(--line); color: var(--mute); font-size: 13px; }
+
+.app-dl { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+.app-btn { display: inline-flex; align-items: center; height: 52px; padding: 0 22px; border-radius: 4px; background: var(--orange); color: var(--orange-ink); font-weight: 700; font-size: 17px; text-decoration: none; }
+.app-ver { margin: 0; color: var(--chalk); font-size: 15px; }
+.app-steps { margin: 0; padding-left: 1.3em; color: var(--mute); font-size: 14px; line-height: 1.8; }

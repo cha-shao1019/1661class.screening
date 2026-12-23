@@ -17,13 +17,25 @@ android {
         versionName = "1.0.$run"
     }
 
-    // 簽名金鑰放在 repo 裡，每次雲端打包出來的 APK 才能直接覆蓋安裝更新
+    // 簽名金鑰從 GitHub 的 Secrets 來（雲端打包時寫成檔案），不放在 repo 裡。
+    // 每一版都用同一把金鑰簽，新版才能直接覆蓋安裝。
+    val ksFile = System.getenv("LANGDA_KEYSTORE_FILE")
+    val ksPass = System.getenv("LANGDA_KEYSTORE_PASSWORD")
     signingConfigs {
         create("langda") {
-            storeFile = file("../langda.keystore")
-            storePassword = "langda1661"
-            keyAlias = "langda"
-            keyPassword = "langda1661"
+            if (ksFile != null && ksPass != null) {
+                storeFile = file(ksFile)
+                storePassword = ksPass
+                keyAlias = "langda"
+                keyPassword = ksPass
+            } else {
+                // 沒設定 Secrets（例如自己電腦上測試）：用 Android 預設的除錯金鑰
+                val dbg = signingConfigs.getByName("debug")
+                storeFile = dbg.storeFile
+                storePassword = dbg.storePassword
+                keyAlias = dbg.keyAlias
+                keyPassword = dbg.keyPassword
+            }
         }
     }
 

@@ -5,7 +5,7 @@
 // 取得方式：Firebase 主控台 › 專案設定 › 一般 › 你的應用程式 › SDK 設定和配置（選「設定」）。
 // 需要啟用 Realtime Database；要上傳檔案還需要啟用 Storage。
 // 網站的正式網址（Vercel）。安卓 App 裡的網頁是內建的，學生掃 QR code 下載筆記時要用這個網址。
-export const siteUrl = '';
+export const siteUrl = 'https://1661classscreening.vercel.app';
 
 export const firebaseConfig = {
   apiKey: 'AIzaSyD2fFqdw3WY-maRm2XihG5t3-cT-AEsYdI',

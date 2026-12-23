@@ -81,3 +81,11 @@ pad.addEventListener('pointermove', e => {
   if (e.pointerType === 'pen') $('padResult').textContent = `收到電子筆，壓力 ${e.pressure.toFixed(2)}，可以正常使用`;
 });
 for (const ev of ['pointerup', 'pointercancel']) pad.addEventListener(ev, () => { drawing = false; });
+
+/* 已經在 App 裡：不用再下載，顯示版本 */
+if (window.LangdaApp) {
+  const v = window.LangdaApp.version ? window.LangdaApp.version() : '';
+  document.getElementById('appVer').hidden = false;
+  document.getElementById('appVer').textContent = `正在使用 App${v ? '（' + v + '）' : ''}。要更新就重新下載安裝。`;
+  document.getElementById('apkLink').textContent = '下載最新版';
+}
