@@ -1,4 +1,4 @@
-package com.yadaojiao.loneduck
+package com.duckling.loneduck
 
 import android.content.ContentValues
 import android.content.Intent

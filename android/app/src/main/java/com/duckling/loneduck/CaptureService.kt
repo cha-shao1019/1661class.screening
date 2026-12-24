@@ -1,4 +1,4 @@
-package com.yadaojiao.loneduck
+package com.duckling.loneduck
 
 import android.app.Notification
 import android.app.NotificationChannel

@@ -92,29 +92,39 @@ function onTools(how) {
   report('devtools', how);
   warn(WARN_TOOLS);
 }
-// 1. 停靠在視窗旁邊：視窗大小差距突然變大（先記下開頁時的差距，縮放比例不同也不會誤判）
+// 停靠在視窗旁邊：視窗大小差距突然變大（先記下開頁時的差距，縮放比例不同也不會誤判）
 const isTouch = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 if (!isTouch && window.outerWidth) {
   const base = { w: outerWidth - innerWidth, h: outerHeight - innerHeight, ow: outerWidth, oh: outerHeight };
+  let hits = 0;
   setInterval(() => {
     if (toolsOpen || document.hidden) return;
     const dw = outerWidth - innerWidth - base.w, dh = outerHeight - innerHeight - base.h;
     const sameWindow = Math.abs(outerWidth - base.ow) < 40 && Math.abs(outerHeight - base.oh) < 40;
-    if (sameWindow && (dw > 160 || dh > 160)) onTools('docked');
+    // 連續兩次都符合才算（拖拉視窗、開側邊欄時的短暫變化不算）
+    if (sameWindow && (dw > 200 || dh > 200)) { if (++hits >= 2) onTools('docked'); } else hits = 0;
     if (!sameWindow) Object.assign(base, { w: outerWidth - innerWidth, h: outerHeight - innerHeight, ow: outerWidth, oh: outerHeight });
   }, 1500);
 }
-// 2. 獨立視窗：主控台開著時才會去讀物件的屬性
-try {
-  const probe = /./;
-  probe.toString = () => { onTools('console'); return ''; };
-  setInterval(() => { if (!toolsOpen) console.debug('%c', probe); }, 2500);
-} catch { /* 略過 */ }
 
 /* ---------- 網頁被插入程式 ---------- */
 const OK_SRC = [location.origin, 'https://www.gstatic.com', 'https://apis.google.com', 'https://accounts.google.com'];
-const okScript = el => { const src = el.getAttribute('src') || ''; if (!src) return false; const u = new URL(src, location.href); return OK_SRC.some(o => u.href.startsWith(o)) || /\.(firebaseio\.com|firebasedatabase\.app)$/.test(u.hostname); };
-const okFrame = el => (el.hasAttribute('sandbox') && !/allow-same-origin/.test(el.getAttribute('sandbox'))) || OK_SRC.some(o => (el.src || '').startsWith(o)) || /firebaseapp\.com|google\.com/.test(el.src || '');
+// Google 登入、Firebase 會自己插入的網域
+const OK_HOST = /(^|\.)(firebaseio\.com|firebasedatabase\.app|firebaseapp\.com|google\.com|gstatic\.com|googleapis\.com)$/;
+const okUrl = src => { try { const u = new URL(src, location.href); return u.origin === location.origin || (u.protocol === 'https:' && OK_HOST.test(u.hostname)); } catch { return false; } };
+const okScript = el => {
+  const type = (el.getAttribute('type') || '').toLowerCase();
+  if (type && !/javascript|module|ecmascript/.test(type)) return true;   // JSON 之類的資料，不會執行
+  const src = el.getAttribute('src') || '';
+  return src ? okUrl(src) : false;
+};
+const okFrame = el => {
+  if (el.hasAttribute('sandbox') && !/allow-same-origin/.test(el.getAttribute('sandbox'))) return true;
+  const src = el.getAttribute('src') || el.getAttribute('data') || '';
+  // 還沒給網址的空白框（Google 登入會先插入再設定網址）：之後設定網址時會再檢查一次
+  if (!src || src === 'about:blank') return true;
+  return okUrl(src);
+};
 function scrub(node) {
   if (node.nodeType !== 1) return;
   const bad = [];

@@ -1,4 +1,4 @@
-package com.yadaojiao.loneduck
+package com.duckling.loneduck
 
 import android.annotation.SuppressLint
 import android.app.Activity

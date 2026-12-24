@@ -6,11 +6,11 @@ plugins {
 val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
-    namespace = "com.yadaojiao.loneduck"
+    namespace = "com.duckling.loneduck"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.yadaojiao.loneduck"
+        applicationId = "com.duckling.loneduck"
         minSdk = 24
         targetSdk = 34
         versionCode = run
