@@ -8,7 +8,7 @@
 export const siteUrl = 'https://1661classscreening.vercel.app';
 
 // Google 登入的「網頁用戶端 ID」（Firebase › Authentication › Google › 網頁 SDK 設定）。App 裡登入要用；這不是密碼，公開沒關係。
-export const googleWebClientId = '';
+export const googleWebClientId = '853609250734-6ud800ujg4r4e88erpb0gst6setor5jv.apps.googleusercontent.com';
 
 export const firebaseConfig = {
   apiKey: 'AIzaSyD2fFqdw3WY-maRm2XihG5t3-cT-AEsYdI',
