@@ -399,7 +399,7 @@ async function buildPptxA(list) {
       const ctx = c.getContext('2d');
       for (const s of strokesFor(S, f.id, p)) drawStroke(ctx, s, c.width, c.height);
       const r = c.width / c.height;
-      if (!laid) { H = +(W / r).toFixed(3); pptx.defineLayout({ name: 'LANGDA', width: W, height: H }); pptx.layout = 'LANGDA'; laid = true; }
+      if (!laid) { H = +(W / r).toFixed(3); pptx.defineLayout({ name: 'LONEDUCK', width: W, height: H }); pptx.layout = 'LONEDUCK'; laid = true; }
       let iw = W, ih = W / r;
       if (ih > H) { ih = H; iw = H * r; }
       const slide = pptx.addSlide();
