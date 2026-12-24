@@ -48,8 +48,34 @@ function warn(text) {
   (document.body || document.documentElement).appendChild(bar);
 }
 
+/* ---------- 高風險行為：整個畫面擋住，只能返回 ---------- */
+let blocked = false;
+export function block(kind, detail = '') {
+  if (blocked) return;
+  blocked = true;
+  report('blocked-' + kind, detail);
+  const show = () => {
+    // 原本的畫面全部停用，鍵盤、滑鼠都碰不到
+    for (const el of document.body.children) el.inert = true;
+    const o = document.createElement('div');
+    o.setAttribute('role', 'alertdialog');
+    o.setAttribute('aria-modal', 'true');
+    o.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:24px;background:rgba(20,21,24,.97);color:#F6F2EA;font:17px/1.7 "Noto Sans TC",system-ui,sans-serif';
+    o.innerHTML = '<div style="max-width:560px"><div style="font:700 30px/1.3 sans-serif;color:#FF8A65;margin-bottom:14px">已停止這個頁面</div><p style="margin:0 0 10px"></p><p style="margin:0 0 26px;color:#B9B3A8;font-size:15px">這次的操作和裝置資訊已經記錄，並通知管理員。</p><button type="button" style="height:52px;padding:0 28px;border:0;border-radius:8px;background:#F2994A;color:#1C1D1F;font:700 18px sans-serif">返回</button></div>';
+    o.querySelector('p').textContent = BLOCK_TEXT[kind] || BLOCK_TEXT.tamper;
+    o.querySelector('button').onclick = () => location.replace('index.html');
+    document.body.appendChild(o);
+    o.querySelector('button').focus();
+  };
+  if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+}
+const BLOCK_TEXT = {
+  tamper: '偵測到有人在網頁裡插入不明的程式。為了保護課堂資料，這個頁面已經停止運作。',
+  framed: '這個頁面被放在別的網站裡面開啟，可能是冒充浪達投影的網站。為了你的安全，已經停止運作。',
+  denied: '短時間內有多次被伺服器拒絕的寫入，可能是網頁被修改過。為了保護課堂資料，這個頁面已經停止運作。'
+};
+
 const WARN_TOOLS = '偵測到開發人員工具。這個網站的課堂資料受到保護，修改網頁或傳送異常資料的行為會留下紀錄並通知管理員。';
-const WARN_TAMPER = '網頁內容被修改，已經還原。這類行為會留下紀錄並通知管理員。';
 
 /* 主控台的提醒（防止被騙貼上程式碼） */
 try {
@@ -100,7 +126,7 @@ function scrub(node) {
   check(node);
   node.querySelectorAll && node.querySelectorAll('*').forEach(check);
   for (const el of bad) if (el) el.remove();
-  if (bad.length) { report('tamper', (node.outerHTML || '').slice(0, 200)); warn(WARN_TAMPER); }
+  if (bad.length) { report('tamper', (node.outerHTML || '').slice(0, 200)); block('tamper', (node.outerHTML || '').slice(0, 200)); }
 }
 const start = () => {
   new MutationObserver(list => {
@@ -114,11 +140,20 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* ---------- 被別的網站嵌進去（點擊劫持） ---------- */
 try {
-  if (window.top !== window.self) { report('framed', document.referrer.slice(0, 200)); window.top.location = window.self.location.href; }
-} catch { report('framed', 'cross-origin'); document.documentElement.style.display = 'none'; }
+  if (window.top !== window.self) block('framed', document.referrer.slice(0, 200));
+} catch { block('framed', 'cross-origin'); }
 
 /* ---------- 被伺服器拒絕的寫入（有人改過程式或繞過介面） ---------- */
 addEventListener('unhandledrejection', e => {
   const m = String(e.reason && (e.reason.code || e.reason.message) || e.reason || '');
-  if (/PERMISSION_DENIED|permission[_-]denied/i.test(m)) report('denied', m);
+  if (/PERMISSION_DENIED|permission[_-]denied/i.test(m)) denied(m);
 });
+// 一分鐘內被拒絕三次以上：多半是有人改了程式在亂寫資料
+const deniedAt = [];
+export function denied(m = '') {
+  report('denied', m);
+  const now = Date.now();
+  deniedAt.push(now);
+  while (deniedAt.length && now - deniedAt[0] > 60000) deniedAt.shift();
+  if (deniedAt.length >= 3) block('denied', m);
+}

@@ -13,6 +13,15 @@ import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import androidx.credentials.CredentialManager
+import androidx.credentials.CredentialManagerCallback
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetCredentialResponse
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import org.json.JSONObject
 import java.io.File
 
@@ -50,6 +59,7 @@ class Bridge(private val a: MainActivity) {
                     "captureScreen" -> { a.runOnUiThread { a.askProjection(false) }; res.put("ok", true) }
                     "startRecording" -> { a.runOnUiThread { a.askProjection(true) }; res.put("ok", true) }
                     "stopRecording" -> { a.runOnUiThread { CaptureService.stop(a) }; res.put("ok", true) }
+                    "googleSignIn" -> { googleSignIn(req.optString("clientId"), req.optInt("id"), proxy); return@addWebMessageListener }
                     "openAccessibility" -> { a.runOnUiThread { a.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; res.put("ok", true) }
                     else -> res.put("ok", false).put("error", "unknown")
                 }
@@ -59,6 +69,36 @@ class Bridge(private val a: MainActivity) {
             proxy.postMessage(res.toString())
         }
         return true
+    }
+
+    /**
+     * Google 登入：用系統的帳號選擇畫面（App 內嵌的網頁不能直接登入 Google）。
+     * 拿到 Google 的 ID token 交給網頁，網頁再用它登入 Firebase。
+     */
+    private fun googleSignIn(clientId: String, id: Int, proxy: JavaScriptReplyProxy) {
+        val res = JSONObject().put("id", id)
+        if (!Regex("^[0-9]+-[a-z0-9]+\\.apps\\.googleusercontent\\.com$").matches(clientId)) {
+            proxy.postMessage(res.put("ok", false).put("error", "noclient").toString()); return
+        }
+        val req = GetCredentialRequest.Builder().addCredentialOption(GetSignInWithGoogleOption.Builder(clientId).build()).build()
+        CredentialManager.create(a).getCredentialAsync(a, req, android.os.CancellationSignal(), { r -> a.runOnUiThread(r) },
+            object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
+                override fun onResult(result: GetCredentialResponse) {
+                    val c = result.credential
+                    if (c is CustomCredential && c.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                        try {
+                            val g = GoogleIdTokenCredential.createFrom(c.data)
+                            proxy.postMessage(res.put("ok", true).put("idToken", g.idToken).toString())
+                        } catch (e: Exception) {
+                            proxy.postMessage(res.put("ok", false).put("error", e.message ?: "parse").toString())
+                        }
+                    } else proxy.postMessage(res.put("ok", false).put("error", "type").toString())
+                }
+                override fun onError(e: GetCredentialException) {
+                    val err = if (e is GetCredentialCancellationException) "cancelled" else (e.message ?: e.type)
+                    proxy.postMessage(res.put("ok", false).put("error", err).toString())
+                }
+            })
     }
 
     private fun version(): String = try {

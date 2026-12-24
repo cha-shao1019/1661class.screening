@@ -1,7 +1,8 @@
 /* 老師帳號（選用）：Google 登入後，班級課表、個人設定、願望清單跟著帳號走。不登入完全不影響基本功能。 */
 import { firebase, mode } from './channel.js';
 import { setReporter, report } from './guard.js';
-import { inApp } from './appbridge.js';
+import { inApp, call } from './appbridge.js';
+import { googleWebClientId } from './config.js';
 import { store } from './store.js';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -49,8 +50,17 @@ export function onUser(cb) {
 export const currentUser = () => user;
 
 export async function signIn() {
-  if (inApp) throw new Error('App 裡沒辦法登入 Google（Google 不允許）。請用瀏覽器打開網站登入，設定會跟著帳號走');
   const { m, auth } = await load();
+  if (inApp) {
+    // App 裡：用安卓系統的帳號選擇畫面登入，再把憑證交給 Firebase
+    if (!googleWebClientId) throw new Error('App 裡的 Google 登入還沒設定好');
+    const r = await call('googleSignIn', { clientId: googleWebClientId });
+    if (!r.ok) {
+      if (r.error === 'cancelled') return null;
+      throw new Error(/No credentials|no credential/i.test(r.error || '') ? '這台裝置沒有 Google 帳號，請先到系統設定加入帳號' : 'Google 登入失敗：' + (r.error || ''));
+    }
+    return m.signInWithCredential(auth, m.GoogleAuthProvider.credential(r.idToken));
+  }
   const provider = new m.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {

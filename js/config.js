@@ -7,6 +7,9 @@
 // 網站的正式網址（Vercel）。安卓 App 裡的網頁是內建的，學生掃 QR code 下載筆記時要用這個網址。
 export const siteUrl = 'https://1661classscreening.vercel.app';
 
+// Google 登入的「網頁用戶端 ID」（Firebase › Authentication › Google › 網頁 SDK 設定）。App 裡登入要用；這不是密碼，公開沒關係。
+export const googleWebClientId = '';
+
 export const firebaseConfig = {
   apiKey: 'AIzaSyD2fFqdw3WY-maRm2XihG5t3-cT-AEsYdI',
   authDomain: 'loneduck-projection.firebaseapp.com',

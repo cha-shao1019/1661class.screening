@@ -4,8 +4,8 @@ import { onUser, isAdmin, adminList, adminUpdate, adminRemove } from './auth.js'
 
 const $ = id => document.getElementById(id);
 const STATUS = { open: '等待中', doing: '處理中', done: '已完成', declined: '暫不考慮' };
-const TYPES = { devtools: '開發人員工具', tamper: '網頁被插入程式', framed: '被嵌入其他網站', denied: '被伺服器拒絕的寫入', 'admin-denied': '非管理員嘗試進後台', 'file-rejected': '可疑或不支援的檔案' };
-const HIGH = new Set(['tamper', 'framed', 'admin-denied', 'denied']);
+const TYPES = { 'blocked-tamper': '已擋下：插入程式', 'blocked-framed': '已擋下：被嵌入', 'blocked-denied': '已擋下：連續被拒絕', devtools: '開發人員工具', tamper: '網頁被插入程式', framed: '被嵌入其他網站', denied: '被伺服器拒絕的寫入', 'admin-denied': '非管理員嘗試進後台', 'file-rejected': '可疑或不支援的檔案' };
+const HIGH = new Set(['tamper', 'framed', 'admin-denied', 'denied', 'blocked-tamper', 'blocked-framed', 'blocked-denied']);
 const when = t => t ? new Date(t).toLocaleString('zh-TW', { dateStyle: 'short', timeStyle: 'medium' }) : '';
 const flash = t => { $('saved').textContent = t; clearTimeout(flash.t); flash.t = setTimeout(() => { $('saved').textContent = ''; }, 2400); };
 
