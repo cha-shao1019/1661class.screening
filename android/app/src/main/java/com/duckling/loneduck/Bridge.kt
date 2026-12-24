@@ -37,10 +37,15 @@ class Bridge(private val a: MainActivity) {
         private const val MAX_SAVE = 80 * 1024 * 1024
         private var reply: JavaScriptReplyProxy? = null
 
-        /** App 主動通知網頁（錄影開始、結束等） */
-        fun push(obj: JSONObject) {
-            val r = reply ?: return
-            MainActivity.current?.runOnUiThread { try { r.postMessage(obj.toString()) } catch (_: Exception) {} }
+        /** App 主動通知網頁（錄影開始、結束、分享的畫面等）；done 在送出後呼叫 */
+        fun push(obj: JSONObject, done: (() -> Unit)? = null) {
+            val r = reply
+            val act = MainActivity.current
+            if (r == null || act == null) { done?.invoke(); return }
+            act.runOnUiThread {
+                try { r.postMessage(obj.toString()) } catch (_: Exception) {}
+                done?.invoke()
+            }
         }
     }
 
@@ -54,10 +59,12 @@ class Bridge(private val a: MainActivity) {
             val res = JSONObject().put("id", req.optInt("id"))
             try {
                 when (req.optString("cmd")) {
-                    "state" -> res.put("ok", true).put("recording", CaptureService.recording).put("edge", edgeEnabled()).put("version", version())
+                    "state" -> res.put("ok", true).put("recording", CaptureService.recording).put("casting", CaptureService.casting).put("edge", edgeEnabled()).put("version", version())
                     "saveFile" -> res.put("ok", saveFile(req.optString("name"), req.optString("mime"), req.optString("data")))
-                    "captureScreen" -> { a.runOnUiThread { a.askProjection(false) }; res.put("ok", true) }
-                    "startRecording" -> { a.runOnUiThread { a.askProjection(true) }; res.put("ok", true) }
+                    "captureScreen" -> { a.runOnUiThread { a.askProjection(CaptureService.MODE_SHOT) }; res.put("ok", true) }
+                    "startRecording" -> { a.runOnUiThread { a.askProjection(CaptureService.MODE_RECORD) }; res.put("ok", true) }
+                    "startCast" -> { a.runOnUiThread { a.askProjection(CaptureService.MODE_CAST) }; res.put("ok", true) }
+                    "stopCast" -> { a.runOnUiThread { CaptureService.stop(a) }; res.put("ok", true) }
                     "stopRecording" -> { a.runOnUiThread { CaptureService.stop(a) }; res.put("ok", true) }
                     "googleSignIn" -> { googleSignIn(req.optString("clientId"), req.optInt("id"), proxy); return@addWebMessageListener }
                     "openAccessibility" -> { a.runOnUiThread { a.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; res.put("ok", true) }

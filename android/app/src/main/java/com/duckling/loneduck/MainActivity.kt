@@ -33,6 +33,7 @@ class MainActivity : Activity() {
         const val REQ_FILE = 11
         const val REQ_SHOT = 12
         const val REQ_RECORD = 13
+        const val REQ_CAST = 14
         const val EXTRA_CAPTURE = "capture"
         var current: MainActivity? = null
     }
@@ -219,12 +220,14 @@ class MainActivity : Activity() {
     fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
 
     /** 截整個螢幕／錄影：先問系統要「螢幕擷取」的許可 */
-    fun askProjection(record: Boolean) {
+    /** mode：截圖、錄影或即時分享 */
+    fun askProjection(mode: String) {
         val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 21)
         }
-        startActivityForResult(mpm.createScreenCaptureIntent(), if (record) REQ_RECORD else REQ_SHOT)
+        val req = when (mode) { CaptureService.MODE_RECORD -> REQ_RECORD; CaptureService.MODE_CAST -> REQ_CAST; else -> REQ_SHOT }
+        startActivityForResult(mpm.createScreenCaptureIntent(), req)
     }
 
     @Deprecated("Deprecated in Java")
@@ -241,15 +244,16 @@ class MainActivity : Activity() {
                 else data.data?.let { list.add(it) }
                 cb.onReceiveValue(list.toTypedArray())
             }
-            REQ_SHOT, REQ_RECORD -> {
+            REQ_SHOT, REQ_RECORD, REQ_CAST -> {
                 if (resultCode != RESULT_OK || data == null) {
                     js("window.toastFromApp && window.toastFromApp('沒有取得螢幕擷取的許可')")
+                    if (requestCode == REQ_CAST) Bridge.push(org.json.JSONObject().put("event", "cast").put("state", "denied"))
                     return
                 }
                 val svc = Intent(this, CaptureService::class.java).apply {
                     putExtra(CaptureService.EXTRA_CODE, resultCode)
                     putExtra(CaptureService.EXTRA_DATA, data)
-                    putExtra(CaptureService.EXTRA_MODE, if (requestCode == REQ_RECORD) CaptureService.MODE_RECORD else CaptureService.MODE_SHOT)
+                    putExtra(CaptureService.EXTRA_MODE, when (requestCode) { REQ_RECORD -> CaptureService.MODE_RECORD; REQ_CAST -> CaptureService.MODE_CAST; else -> CaptureService.MODE_SHOT })
                 }
                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc) else startService(svc)
             }

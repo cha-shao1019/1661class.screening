@@ -19,8 +19,9 @@ export class CastSender {
     this.onEnd = onEnd;
   }
 
-  async start() {
-    this.stream = await navigator.mediaDevices.getDisplayMedia({
+  /** stream：已經準備好的畫面（安卓 App 用）；不給就請瀏覽器分享螢幕 */
+  async start(stream) {
+    this.stream = stream || await navigator.mediaDevices.getDisplayMedia({
       video: { frameRate: { ideal: 30, max: 30 } },
       audio: true
     });

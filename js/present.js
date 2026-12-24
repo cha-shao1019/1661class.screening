@@ -10,6 +10,7 @@ import { makeSession, currentFile, fileAt, fileList, pk } from './session.js';
 import { Pane } from './pane.js';
 import { capturable } from './capture.js';
 import { CastSender, canShareScreen, snapshotFile } from './cast.js';
+import { canAppCast, startAppCast, stopAppCast } from './appcast.js';
 
 const $ = id => document.getElementById(id);
 const code = new URLSearchParams(location.search).get('room');
@@ -51,7 +52,7 @@ const TOOLS = [
 /** 分享螢幕的按鈕：沒在分享時一顆，分享中多一顆「截圖寫筆記」或「繼續分享」 */
 function tools() {
   // 手機、平板的瀏覽器不能分享螢幕，就不顯示這顆
-  const list = canShareScreen() ? [['cast', 'act', 'cast', '分享螢幕'], ...TOOLS] : [...TOOLS];
+  const list = canShareScreen() || canAppCast() ? [['cast', 'act', 'cast', '分享螢幕'], ...TOOLS] : [...TOOLS];
   if (S.cast && sender.live) list.splice(1, 0, S.cast.state === 'paused' ? ['play', 'act', 'resume', '繼續分享'] : ['snap', 'act', 'snap', '截圖寫筆記']);
   // 動畫、影片很難直接寫筆記：跟畫筆放一起，按了就由大屏截圖
   else if (capturable(fileAt(S, focus))) list.splice(list.findIndex(x => x[2] === 'pen'), 0, ['snap', 'act', 'capture', '截圖寫筆記']);
@@ -168,14 +169,19 @@ let lastFiles, lastTools, cleared = false;
 
 /* ---------- 分享螢幕（電腦） ---------- */
 const sender = new CastSender({ update: u => room.update(u), onDisconnectRemove: p => room.onDisconnectRemove(p) }, {
-  onEnd: () => { sender.stop(); toast('已停止分享螢幕'); render(S); }
+  onEnd: () => { stopCast(); toast('已停止分享螢幕'); render(S); }
 });
+function stopCast() { if (canAppCast()) stopAppCast(); sender.stop(); }
 async function toggleCast() {
-  if (sender.live) { sender.stop(); render(S); return; }
-  if (!canShareScreen()) { toast('手機和平板的瀏覽器不能分享螢幕，請用電腦的 Chrome 或 Edge', 6000); return; }
+  if (sender.live) { stopCast(); render(S); return; }
+  if (!canShareScreen() && !canAppCast()) { toast('手機和平板的瀏覽器不能分享螢幕，請裝浪達投影 App，或用電腦的 Chrome 或 Edge', 6000); return; }
   try {
-    await sender.start();
-    toast('開始分享螢幕');
+    if (canAppCast()) {
+      // App：系統會先跳出「開始錄製或投放」的提醒
+      const stream = await startAppCast(() => { sender.stop(); toast('已停止分享螢幕'); render(S); });
+      await sender.start(stream);
+    } else await sender.start();
+    toast(canAppCast() ? '開始分享螢幕，可以切到其他 App 了' : '開始分享螢幕');
   } catch (err) {
     if (err && err.name !== 'NotAllowedError') toast('沒辦法分享螢幕：' + err.message, 6000);
   }
@@ -193,7 +199,7 @@ async function snapshot() {
 
 initLesson({ code, session, hooks: {
   getFocus: () => focus, setFocus: s => { focus = s; },
-  beforeEnd: async () => { if (sender.live) sender.stop(); },
+  beforeEnd: async () => { if (sender.live) stopCast(); },
   afterEnd: () => { location.href = 'index.html'; }
 } });
 openRoom(code, render).then(r => {

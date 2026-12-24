@@ -44,9 +44,11 @@ class CaptureService : Service() {
         const val EXTRA_MODE = "mode"
         const val MODE_SHOT = "shot"
         const val MODE_RECORD = "record"
+        const val MODE_CAST = "cast"
         const val ACTION_STOP = "stop"
         private const val CHANNEL = "capture"
         @Volatile var recording = false
+        @Volatile var casting = false
 
         fun stop(c: Context) {
             c.startService(Intent(c, CaptureService::class.java).setAction(ACTION_STOP))
@@ -64,11 +66,11 @@ class CaptureService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            finishRecording()
+            if (casting) stopCast() else finishRecording()
             return START_NOT_STICKY
         }
         val mode = intent?.getStringExtra(EXTRA_MODE) ?: MODE_SHOT
-        startForegroundNow(mode == MODE_RECORD)
+        startForegroundNow(mode)
         val code = intent?.getIntExtra(EXTRA_CODE, 0) ?: 0
         @Suppress("DEPRECATION")
         val data: Intent? = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java) else intent?.getParcelableExtra(EXTRA_DATA)
@@ -78,21 +80,33 @@ class CaptureService : Service() {
         if (p == null) { stopSelf(); return START_NOT_STICKY }
         projection = p
         p.registerCallback(object : MediaProjection.Callback() {
-            override fun onStop() { handler.post { if (recording) finishRecording() else cleanup() } }
+            override fun onStop() { handler.post { if (recording) finishRecording() else if (casting) stopCast() else cleanup() } }
         }, handler)
-        if (mode == MODE_RECORD) startRecording() else handler.postDelayed({ shoot() }, 700)
+        when (mode) {
+            MODE_RECORD -> startRecording()
+            MODE_CAST -> startCast()
+            else -> handler.postDelayed({ shoot() }, 700)
+        }
         return START_NOT_STICKY
     }
 
-    private fun startForegroundNow(record: Boolean) {
+    private fun startForegroundNow(mode: String) {
+        val record = mode == MODE_RECORD
+        val cast = mode == MODE_CAST
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "螢幕擷取", NotificationManager.IMPORTANCE_LOW))
         }
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this)
         builder.setSmallIcon(android.R.drawable.presence_video_online)
-            .setContentTitle(if (record) "浪達投影正在錄影" else "浪達投影正在截圖")
+            .setContentTitle(if (cast) "浪達投影正在分享螢幕" else if (record) "浪達投影正在錄影" else "浪達投影正在截圖")
             .setOngoing(true)
+        if (cast) {
+            val stop = PendingIntent.getService(this, 2, Intent(this, CaptureService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            @Suppress("DEPRECATION")
+            builder.addAction(android.R.drawable.ic_media_pause, "停止分享", stop)
+            builder.setContentText("畫面正在傳到大屏，點「停止分享」結束")
+        }
         if (record) {
             val stop = PendingIntent.getService(this, 1, Intent(this, CaptureService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             @Suppress("DEPRECATION")
@@ -116,6 +130,88 @@ class CaptureService : Service() {
             wm.defaultDisplay.getRealMetrics(dm)
         }
         return dm
+    }
+
+    /* ---------- 即時分享：每秒約 12 張畫面傳給網頁，網頁再用 WebRTC 送到大屏 ---------- */
+    private var castThread: android.os.HandlerThread? = null
+    private var castHandler: Handler? = null
+    private var castW = 0
+    private var castH = 0
+    private var lastFrame = 0L
+    @Volatile private var busy = false
+
+    private fun castSize(): Triple<Int, Int, Int> {
+        val dm = metrics()
+        // 最長邊 1280，寬高是偶數
+        val k = minOf(1f, 1280f / maxOf(dm.widthPixels, dm.heightPixels))
+        return Triple(((dm.widthPixels * k).toInt() / 2) * 2, ((dm.heightPixels * k).toInt() / 2) * 2, maxOf(120, (dm.densityDpi * k).toInt()))
+    }
+
+    private fun startCast() {
+        val p = projection ?: return
+        val t = android.os.HandlerThread("loneduck-cast").apply { start() }
+        castThread = t
+        val h = Handler(t.looper)
+        castHandler = h
+        val (w, hh, dpi) = castSize()
+        castW = w; castH = hh
+        val r = ImageReader.newInstance(w, hh, PixelFormat.RGBA_8888, 2)
+        reader = r
+        r.setOnImageAvailableListener({ onCastImage(it) }, h)
+        display = p.createVirtualDisplay("loneduck-cast", w, hh, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, h)
+        casting = true
+        Bridge.push(org.json.JSONObject().put("event", "cast").put("state", "start"))
+        // 每秒檢查一次有沒有轉向，轉了就換成新的大小
+        h.postDelayed(object : Runnable {
+            override fun run() {
+                if (!casting) return
+                val (nw, nh, nd) = castSize()
+                if (nw != castW || nh != castH) {
+                    val nr = ImageReader.newInstance(nw, nh, PixelFormat.RGBA_8888, 2)
+                    nr.setOnImageAvailableListener({ onCastImage(it) }, h)
+                    display?.resize(nw, nh, nd)
+                    display?.surface = nr.surface
+                    reader?.close()
+                    reader = nr
+                    castW = nw; castH = nh
+                }
+                h.postDelayed(this, 1000)
+            }
+        }, 1000)
+    }
+
+    private fun onCastImage(ir: ImageReader) {
+        val img = try { ir.acquireLatestImage() } catch (_: Exception) { null } ?: return
+        try {
+            val now = System.currentTimeMillis()
+            if (busy || now - lastFrame < 80) return
+            busy = true; lastFrame = now
+            val plane = img.planes[0]
+            val w = img.width; val h = img.height
+            val rowPad = plane.rowStride - plane.pixelStride * w
+            val bmp = Bitmap.createBitmap(w + rowPad / plane.pixelStride, h, Bitmap.Config.ARGB_8888)
+            bmp.copyPixelsFromBuffer(plane.buffer)
+            val crop = if (rowPad > 0) Bitmap.createBitmap(bmp, 0, 0, w, h) else bmp
+            val out = java.io.ByteArrayOutputStream()
+            crop.compress(Bitmap.CompressFormat.JPEG, 70, out)
+            if (crop !== bmp) crop.recycle()
+            bmp.recycle()
+            val b64 = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+            Bridge.push(org.json.JSONObject().put("event", "frame").put("w", w).put("h", h).put("data", b64)) { busy = false }
+        } catch (_: Exception) {
+            busy = false
+        } finally {
+            img.close()
+        }
+    }
+
+    private fun stopCast() {
+        if (!casting) { cleanup(); return }
+        casting = false
+        castHandler?.removeCallbacksAndMessages(null)
+        Bridge.push(org.json.JSONObject().put("event", "cast").put("state", "stopped"))
+        cleanup()
+        castThread?.quitSafely(); castThread = null; castHandler = null
     }
 
     /* ---------- 截圖 ---------- */
@@ -230,6 +326,7 @@ class CaptureService : Service() {
     }
 
     override fun onDestroy() {
+        if (casting) stopCast()
         if (recording) finishRecording()
         super.onDestroy()
     }
