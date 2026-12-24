@@ -1,4 +1,4 @@
 @echo off
-title LangDa agent
+title Loneduck agent
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0loneduck-agent.ps1"
 pause
