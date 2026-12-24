@@ -352,7 +352,7 @@ $('menu').addEventListener('click', e => {
   }
 });
 /** App 截好整個螢幕（或從側邊按鈕截圖後打開 App）：變成一張圖片頁，拿起畫筆 */
-window.langdaOnCapture = async b64 => {
+window.loneduckOnCapture = async b64 => {
   try {
     const blob = await (await fetch('data:image/jpeg;base64,' + b64)).blob();
     const d = new Date(), hm = String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');

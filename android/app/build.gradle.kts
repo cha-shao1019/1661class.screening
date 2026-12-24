@@ -6,11 +6,11 @@ plugins {
 val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
-    namespace = "com.yadaojiao.langda"
+    namespace = "com.yadaojiao.loneduck"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.yadaojiao.langda"
+        applicationId = "com.yadaojiao.loneduck"
         minSdk = 24
         targetSdk = 34
         versionCode = run
@@ -22,7 +22,7 @@ android {
     val ksFile = System.getenv("LONEDUCK_KEYSTORE_FILE")
     val ksPass = System.getenv("LONEDUCK_KEYSTORE_PASSWORD")
     signingConfigs {
-        create("langda") {
+        create("loneduck") {
             if (ksFile != null && ksPass != null) {
                 storeFile = file(ksFile)
                 storePassword = ksPass
@@ -42,10 +42,10 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("langda")
+            signingConfig = signingConfigs.getByName("loneduck")
         }
         debug {
-            signingConfig = signingConfigs.getByName("langda")
+            signingConfig = signingConfigs.getByName("loneduck")
         }
     }
 

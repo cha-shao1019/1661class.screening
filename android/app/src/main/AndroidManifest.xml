@@ -16,7 +16,7 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:hardwareAccelerated="true"
-        android:theme="@style/Langda">
+        android:theme="@style/Loneduck">
 
         <activity
             android:name=".MainActivity"

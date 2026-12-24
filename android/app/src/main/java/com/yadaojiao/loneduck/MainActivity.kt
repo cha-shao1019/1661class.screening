@@ -1,4 +1,4 @@
-package com.yadaojiao.langda
+package com.yadaojiao.loneduck
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -213,7 +213,7 @@ class MainActivity : Activity() {
         pendingCapture = null
         // base64 只有 A-Z a-z 0-9 + / =，不會跳出字串
         if (!Regex("^[A-Za-z0-9+/=]*$").matches(b64)) return
-        web.evaluateJavascript("window.langdaOnCapture && window.langdaOnCapture('$b64')", null)
+        web.evaluateJavascript("window.loneduckOnCapture && window.loneduckOnCapture('$b64')", null)
     }
 
     fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }

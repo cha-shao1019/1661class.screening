@@ -1,4 +1,4 @@
-package com.yadaojiao.langda
+package com.yadaojiao.loneduck
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -125,7 +125,7 @@ class CaptureService : Service() {
         val w = dm.widthPixels; val h = dm.heightPixels
         val r = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
         reader = r
-        display = p.createVirtualDisplay("langda-shot", w, h, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, handler)
+        display = p.createVirtualDisplay("loneduck-shot", w, h, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, handler)
         var done = false
         r.setOnImageAvailableListener({ ir ->
             if (done) return@setOnImageAvailableListener
@@ -170,7 +170,7 @@ class CaptureService : Service() {
             rec.setVideoEncodingBitRate(6_000_000)
             rec.setOutputFile(out.absolutePath)
             rec.prepare()
-            display = p.createVirtualDisplay("langda-rec", w, h, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, rec.surface, null, handler)
+            display = p.createVirtualDisplay("loneduck-rec", w, h, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, rec.surface, null, handler)
             rec.start()
             recorder = rec
             recording = true

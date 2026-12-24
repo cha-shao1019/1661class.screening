@@ -38,8 +38,8 @@ jobs:
             echo "::error::還沒設定簽名金鑰。請到 repo 的 Settings > Secrets and variables > Actions 加上 LONEDUCK_KEYSTORE 和 LONEDUCK_KEYSTORE_PASSWORD"
             exit 1
           fi
-          echo "$KS" | base64 -d > "$RUNNER_TEMP/langda.keystore"
-          echo "LONEDUCK_KEYSTORE_FILE=$RUNNER_TEMP/langda.keystore" >> "$GITHUB_ENV"
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/loneduck.keystore"
+          echo "LONEDUCK_KEYSTORE_FILE=$RUNNER_TEMP/loneduck.keystore" >> "$GITHUB_ENV"
 
       - name: 打包
         working-directory: android
@@ -48,12 +48,12 @@ jobs:
         run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: 改檔名
-        run: cp android/app/build/outputs/apk/release/app-release.apk LangdaProjection.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk LoneduckProjection.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: LangdaProjection-apk
-          path: LangdaProjection.apk
+          name: LoneduckProjection-apk
+          path: LoneduckProjection.apk
 
       - name: 放到 Releases
         uses: softprops/action-gh-release@v2
@@ -61,7 +61,7 @@ jobs:
           tag_name: android-latest
           name: 浪達投影 Android（最新版）
           body: |
-            每次更新網站都會自動重新打包。下載 LangdaProjection.apk 安裝即可，新版可以直接覆蓋舊版。
+            每次更新網站都會自動重新打包。下載 LoneduckProjection.apk 安裝即可，新版可以直接覆蓋舊版。
             由鴨到餃製作。
-          files: LangdaProjection.apk
+          files: LoneduckProjection.apk
           make_latest: true

@@ -1,4 +1,4 @@
-package com.yadaojiao.langda
+package com.yadaojiao.loneduck
 
 import android.content.ContentValues
 import android.content.Intent
@@ -26,7 +26,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * 網頁和 App 之間的橋（window.LangdaApp）。
+ * 網頁和 App 之間的橋（window.LoneduckApp）。
  * 只開放給 App 內建的網頁（https://appassets.androidplatform.net）：
  * 老師上傳的 HTML 在沙盒裡、來源不同，拿不到這座橋，就不能偷存檔、偷錄影或打開系統設定。
  * 網頁送 JSON {id, cmd, …}，App 回 {id, ok, …}。
@@ -46,7 +46,7 @@ class Bridge(private val a: MainActivity) {
 
     fun install(web: WebView): Boolean {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return false
-        WebViewCompat.addWebMessageListener(web, "LangdaApp", setOf("https://" + MainActivity.HOST)) { _, message: WebMessageCompat, origin: Uri, isMainFrame: Boolean, proxy: JavaScriptReplyProxy ->
+        WebViewCompat.addWebMessageListener(web, "LoneduckApp", setOf("https://" + MainActivity.HOST)) { _, message: WebMessageCompat, origin: Uri, isMainFrame: Boolean, proxy: JavaScriptReplyProxy ->
             // 只收主頁面、而且是 App 內建網址送來的
             if (!isMainFrame || origin.host != MainActivity.HOST) return@addWebMessageListener
             reply = proxy

@@ -5,7 +5,7 @@
  * 瀏覽器不讓的話退一步，只拼 canvas。 */
 
 const HELPER = `<script>(function(){
-  if (window.__langdaCapture) return; window.__langdaCapture = 1;
+  if (window.__loneduckCapture) return; window.__loneduckCapture = 1;
   function bg(){ var c = getComputedStyle(document.body).backgroundColor;
     if (!c || c === 'transparent' || c === 'rgba(0, 0, 0, 0)') c = getComputedStyle(document.documentElement).backgroundColor;
     return (!c || c === 'transparent' || c === 'rgba(0, 0, 0, 0)') ? '#ffffff' : c; }
@@ -39,11 +39,11 @@ const HELPER = `<script>(function(){
     img.onerror = no;
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }); }
-  addEventListener('message', function(e){ var d = e.data; if (!d || d.type !== 'langda-capture') return;
+  addEventListener('message', function(e){ var d = e.data; if (!d || d.type !== 'loneduck-capture') return;
     var W = innerWidth, H = innerHeight, k = Math.min(2, 1920 / W);
     full(W, H, k).catch(function(){ return canvasesOnly(W, H, k); })
-      .then(function(url){ parent.postMessage({ type: 'langda-capture-result', id: d.id, url: url }, '*'); })
-      .catch(function(err){ parent.postMessage({ type: 'langda-capture-result', id: d.id, error: String(err) }, '*'); });
+      .then(function(url){ parent.postMessage({ type: 'loneduck-capture-result', id: d.id, url: url }, '*'); })
+      .catch(function(err){ parent.postMessage({ type: 'loneduck-capture-result', id: d.id, error: String(err) }, '*'); });
   });
 })();<\/script>`;
 
@@ -62,13 +62,13 @@ function htmlShot(frame) {
   return new Promise((ok, no) => {
     const id = Math.random().toString(36).slice(2);
     const done = e => {
-      if (e.source !== frame.contentWindow || !e.data || e.data.type !== 'langda-capture-result' || e.data.id !== id) return;
+      if (e.source !== frame.contentWindow || !e.data || e.data.type !== 'loneduck-capture-result' || e.data.id !== id) return;
       removeEventListener('message', done); clearTimeout(timer);
       e.data.url ? ok(e.data.url) : no(new Error('這個 HTML 截不到畫面'));
     };
     const timer = setTimeout(() => { removeEventListener('message', done); no(new Error('HTML 沒有回應')); }, 6000);
     addEventListener('message', done);
-    frame.contentWindow.postMessage({ type: 'langda-capture', id }, '*');
+    frame.contentWindow.postMessage({ type: 'loneduck-capture', id }, '*');
   });
 }
 

@@ -118,8 +118,8 @@ export class Viewer {
       const html = resolveUrl(file.url).then(u => fetch(u)).then(r => r.text()).then(withCaptureHelper)
         .catch(() => '<p style="font:16px sans-serif">HTML 讀取失敗</p>');
       const onReady = e => {
-        if (e.source !== el.contentWindow || !e.data || e.data.type !== 'langda-frame-ready') return;
-        html.then(h => { if (t === this.token && el.contentWindow) el.contentWindow.postMessage({ type: 'langda-html', html: h }, '*'); });
+        if (e.source !== el.contentWindow || !e.data || e.data.type !== 'loneduck-frame-ready') return;
+        html.then(h => { if (t === this.token && el.contentWindow) el.contentWindow.postMessage({ type: 'loneduck-html', html: h }, '*'); });
       };
       addEventListener('message', onReady);
       el.addEventListener('load', () => setTimeout(() => removeEventListener('message', onReady), 4000), { once: true });

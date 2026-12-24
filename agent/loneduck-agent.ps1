@@ -23,7 +23,7 @@ $db = $cfg.dbUrl.TrimEnd('/')
 $auth = '?auth=' + [Uri]::EscapeDataString($cfg.secret)
 $outDir = if ($cfg.notesDir) { $cfg.notesDir } else { Join-Path ([Environment]::GetFolderPath('Desktop')) '課堂筆記' }
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-$tmp = Join-Path $env:TEMP 'langda'
+$tmp = Join-Path $env:TEMP 'loneduck'
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 
 function Log($msg) { Write-Host ("{0}  {1}" -f (Get-Date -Format 'HH:mm:ss'), $msg) }

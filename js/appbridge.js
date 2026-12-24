@@ -1,6 +1,6 @@
-/* 安卓 App 的橋：App 只把 window.LangdaApp 給內建的網頁（上傳的 HTML 拿不到）。
+/* 安卓 App 的橋：App 只把 window.LoneduckApp 給內建的網頁（上傳的 HTML 拿不到）。
  * 用訊息溝通：送 {id, cmd, …}，等 App 回 {id, ok, …}。 */
-const raw = typeof window !== 'undefined' ? window.LangdaApp : null;
+const raw = typeof window !== 'undefined' ? window.LoneduckApp : null;
 export const inApp = !!(raw && typeof raw.postMessage === 'function');
 let seq = 0, state = {};
 const waits = new Map(), listeners = new Set();

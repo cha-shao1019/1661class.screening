@@ -1,4 +1,4 @@
-package com.yadaojiao.langda
+package com.yadaojiao.loneduck
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
