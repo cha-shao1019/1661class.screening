@@ -181,7 +181,11 @@ async function toggleCast() {
       const stream = await startAppCast(() => { sender.stop(); toast('已停止分享螢幕'); render(S); });
       await sender.start(stream);
     } else await sender.start();
-    toast(canAppCast() ? '開始分享螢幕，可以切到其他 App 了' : '開始分享螢幕');
+    // 電腦分享時沒有勾到聲音：提醒怎麼選才有聲音
+    const noAudio = !canAppCast() && sender.stream && !sender.stream.getAudioTracks().length;
+    toast(canAppCast() ? '開始分享螢幕，可以切到其他 App 了'
+      : noAudio ? '開始分享螢幕，但這次沒有聲音。要聲音的話：停止後重新分享，選「分頁」或「整個螢幕」，並勾選「分享音訊」（只分享單一視窗時沒有聲音）'
+      : '開始分享螢幕（含聲音）', noAudio ? 9000 : 2500);
   } catch (err) {
     if (err && err.name !== 'NotAllowedError') toast('沒辦法分享螢幕：' + err.message, 6000);
   }

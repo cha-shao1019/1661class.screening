@@ -185,3 +185,7 @@ body.screen { background: var(--paper); color: var(--ink); overflow: hidden; tou
 .wc-team input { border: 0; background: transparent; text-align: center; font: 700 18px var(--sans); color: var(--ink); }
 .wc-pts { font: 700 64px/1 var(--kai); text-align: center; font-variant-numeric: tabular-nums; }
 .wc-team .wc-row button { min-width: 52px; height: 46px; }
+
+.sound-btn { position: fixed; left: 50%; top: 24px; transform: translateX(-50%); z-index: 11; height: 56px; padding: 0 26px; border-radius: 28px; border: 0; background: var(--orange); color: var(--orange-ink); font: 700 19px var(--sans); box-shadow: 0 8px 24px rgba(0,0,0,.3); animation: sound-pulse 1.6s ease-in-out infinite; }
+@keyframes sound-pulse { 50% { transform: translateX(-50%) scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .sound-btn { animation: none; } }

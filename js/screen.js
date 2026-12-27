@@ -205,12 +205,16 @@ if (mode === 'cloud') sweepShares().catch(() => {});
 /* ---------- 分享螢幕：接收老師電腦的畫面 ---------- */
 let soundLocked = false;
 const receiver = new CastReceiver({ update: u => room.update(u) }, $('castVideo'), {
-  onNeedSound: () => { if (!soundLocked) { soundLocked = true; toast('點一下畫面開啟聲音', 5000); } }
+  // 瀏覽器不讓網頁自己出聲：畫面上放一顆明顯的按鈕，點了才開聲音（點畫面任何地方也可以）
+  onNeedSound: () => { soundLocked = true; $('soundBtn').hidden = false; }
 });
-document.addEventListener('pointerdown', () => {
+function unlockSound() {
   const v = $('castVideo');
   if (soundLocked && v.srcObject) { v.muted = false; v.play().catch(() => {}); soundLocked = false; }
-}, true);
+  $('soundBtn').hidden = true;
+}
+document.addEventListener('pointerdown', unlockSound, true);
+$('soundBtn').addEventListener('click', unlockSound);
 async function snapshot() {
   try {
     toast('截圖中…', 30000);
@@ -252,6 +256,7 @@ function render(st) {
   if (ask && ask.at > lastCaptureAsk) { lastCaptureAsk = ask.at; setTimeout(() => capture(ask.slot || 'current', false), 0); }
   const casting = !!(st.cast && st.cast.state === 'live');
   $('castVideo').hidden = !casting;
+  if (!casting) $('soundBtn').hidden = true;
   $('idle').hidden = !!f || casting;
   dock.hidden = !f && !casting;
   if (!f && !casting && popKind) openPop(null);
