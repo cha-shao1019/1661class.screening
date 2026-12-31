@@ -478,7 +478,7 @@ export function endClass() {
 function bindEnd() {
 $('shareOn').onchange = () => { $('shareOpts').hidden = !$('shareOn').checked; };
 $('shareMin').onfocus = () => { document.querySelector('[name=shareFor][value=min]').checked = true; };
-sweepShares().catch(() => {});
+sweepShares(code).catch(() => {});
 $('endDlg').addEventListener('close', async () => {
   const v = $('endDlg').returnValue;
   if (v !== 'end' && v !== 'download') return;

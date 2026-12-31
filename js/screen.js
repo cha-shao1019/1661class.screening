@@ -200,7 +200,7 @@ function showShare(sh) {
   }
 }
 $('qrClose').onclick = stopShare;
-if (mode === 'cloud') sweepShares().catch(() => {});
+if (mode === 'cloud') sweepShares(code).catch(() => {});
 
 /* ---------- 分享螢幕：接收老師電腦的畫面 ---------- */
 let soundLocked = false;

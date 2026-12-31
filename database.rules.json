@@ -22,10 +22,10 @@
       }
     },
     "aliases": {
-      ".read": true,
       "$alias": {
-        ".write": true,
-        ".validate": "newData.isString() && newData.val().matches(/^[0-9]{6}$/)"
+        ".read": true,
+        ".write": "!data.exists() || newData.val() === data.val()",
+        ".validate": "$alias.length <= 60 && newData.isString() && newData.val().matches(/^[0-9]{6}$/)"
       }
     },
     "archive": {
@@ -37,20 +37,27 @@
     "blobs": {
       "$id": {
         ".read": true,
-        ".write": true,
+        ".write": "!newData.exists()",
         ".validate": "$id.matches(/^[0-9]{6}_[a-z0-9]+$/)",
         "$part": {
+          ".write": "!data.exists()",
           ".validate": "($part === 'meta' && newData.hasChildren(['n', 'size'])) || ($part.matches(/^c[0-9]{1,4}$/) && newData.isString() && newData.val().length <= 700000)"
         }
       }
     },
     "shares": {
-      ".read": true,
+      ".read": "query.orderByKey === true && query.startAt.matches(/^[0-9]{6}_$/) && query.endAt === query.startAt + '~'",
       "$id": {
-        ".write": true,
-        ".validate": "$id.matches(/^[0-9]{6}_[a-z0-9]+$/)",
-        "$part": {
-          ".validate": "($part === 'meta' && newData.hasChildren(['n', 'size'])) || ($part.matches(/^c[0-9]{1,4}$/) && newData.isString() && newData.val().length <= 700000)"
+        ".write": "!data.exists() || !newData.exists()",
+        ".validate": "$id.matches(/^[0-9]{6}_[a-z0-9]+$/) && newData.hasChildren(['untilScreen'])",
+        "untilScreen": {
+          ".validate": "newData.isBoolean()"
+        },
+        "expires": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
         }
       }
     },

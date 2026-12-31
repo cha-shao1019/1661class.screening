@@ -126,11 +126,12 @@ export async function removeShare(id) {
   await Promise.all([f.db.remove(f.db.ref(f.database, 'blobs/' + id)), f.db.remove(f.db.ref(f.database, 'shares/' + id))]);
 }
 
-/** 清掉已經過期的分享（每次打開放映端或投影端時順手做） */
-export async function sweepShares() {
-  if (mode !== 'cloud') return;
+/** 清掉這間教室已經過期的分享（每次打開放映端或投影端時順手做）。只讀得到自己編號開頭的分享，別間教室的看不到 */
+export async function sweepShares(code) {
+  if (mode !== 'cloud' || !/^[0-9]{6}$/.test(code || '')) return;
   const f = await firebase();
-  const all = (await f.db.get(f.db.ref(f.database, 'shares'))).val() || {};
+  const own = f.db.query(f.db.ref(f.database, 'shares'), f.db.orderByKey(), f.db.startAt(code + '_'), f.db.endAt(code + '_~'));
+  const all = (await f.db.get(own)).val() || {};
   const now = Date.now();
   await Promise.all(Object.entries(all).filter(([, v]) => v && v.expires && v.expires < now).map(([id]) => removeShare(id)));
 }
