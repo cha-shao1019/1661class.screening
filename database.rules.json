@@ -29,9 +29,9 @@
       }
     },
     "archive": {
-      ".read": false,
+      ".read": "(auth != null && auth.token.email === 'agent@loneduck-projection.firebaseapp.com' && auth.token.firebase.sign_in_provider === 'password')",
       "$id": {
-        ".write": "!data.exists() && newData.hasChildren(['name', 'pdf', 'at'])"
+        ".write": "(!data.exists() && newData.hasChildren(['name', 'pdf', 'at'])) || (auth != null && auth.token.email === 'agent@loneduck-projection.firebaseapp.com' && auth.token.firebase.sign_in_provider === 'password')"
       }
     },
     "blobs": {
@@ -62,20 +62,21 @@
       }
     },
     "convert": {
-      ".read": false,
+      ".read": "(auth != null && auth.token.email === 'agent@loneduck-projection.firebaseapp.com' && auth.token.firebase.sign_in_provider === 'password')",
       "$id": {
-        ".write": "!data.exists() && newData.hasChildren(['code', 'fid', 'src', 'name'])"
+        ".write": "(!data.exists() && newData.hasChildren(['code', 'fid', 'src', 'name'])) || (auth != null && auth.token.email === 'agent@loneduck-projection.firebaseapp.com' && auth.token.firebase.sign_in_provider === 'password')"
       }
     },
     "export": {
       "$id": {
         ".read": true,
-        ".write": "!data.exists() && newData.hasChildren(['code', 'fid', 'src'])"
-      }
+        ".write": "(!data.exists() && newData.hasChildren(['code', 'fid', 'src'])) || (auth != null && auth.token.email === 'agent@loneduck-projection.firebaseapp.com' && auth.token.firebase.sign_in_provider === 'password')"
+      },
+      ".read": "(auth != null && auth.token.email === 'agent@loneduck-projection.firebaseapp.com' && auth.token.firebase.sign_in_provider === 'password')"
     },
     "agent": {
       ".read": true,
-      ".write": false
+      ".write": "(auth != null && auth.token.email === 'agent@loneduck-projection.firebaseapp.com' && auth.token.firebase.sign_in_provider === 'password')"
     },
     "users": {
       "$uid": {

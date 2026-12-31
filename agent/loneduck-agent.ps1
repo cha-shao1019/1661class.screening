@@ -12,15 +12,19 @@ $Host.UI.RawUI.WindowTitle = '浪達投影 總電腦小程式'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $cfgPath = Join-Path $here 'config.json'
 $cfg = [IO.File]::ReadAllText($cfgPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
-if (-not $cfg.secret) {
-  Write-Host ''
-  Write-Host '第一次使用：請貼上 Firebase 的「資料庫密鑰」後按 Enter。'
-  Write-Host '（Firebase 主控台 > 專案設定 > 服務帳戶 > 資料庫密鑰 > 顯示 > 複製）'
-  $cfg.secret = (Read-Host '資料庫密鑰').Trim()
-  [IO.File]::WriteAllText($cfgPath, ($cfg | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+function Save-Cfg { [IO.File]::WriteAllText($cfgPath, ($cfg | ConvertTo-Json), (New-Object Text.UTF8Encoding $false)) }
+function Cfg-Set($k, $v) { if ($cfg.PSObject.Properties[$k]) { $cfg.$k = $v } else { $cfg | Add-Member -NotePropertyName $k -NotePropertyValue $v } }
+# 舊版用的是能改整個資料庫的「資料庫密鑰」，新版改用權限只夠轉檔、存筆記的專用帳號
+if ($cfg.PSObject.Properties['secret']) {
+  $hadSecret = [bool]$cfg.secret
+  $cfg.PSObject.Properties.Remove('secret')
+  Save-Cfg
+  if ($hadSecret) { Write-Host '已從 config.json 移除舊的資料庫密鑰。請記得到 Firebase 主控台把那把密鑰刪掉。' }
 }
+if (-not $cfg.email) { Cfg-Set 'email' 'agent@loneduck-projection.firebaseapp.com'; Save-Cfg }
+if (-not $cfg.apiKey) { Cfg-Set 'apiKey' 'AIzaSyD2fFqdw3WY-maRm2XihG5t3-cT-AEsYdI'; Save-Cfg }
 $db = $cfg.dbUrl.TrimEnd('/')
-$auth = '?auth=' + [Uri]::EscapeDataString($cfg.secret)
+
 $outDir = if ($cfg.notesDir) { $cfg.notesDir } else { Join-Path ([Environment]::GetFolderPath('Desktop')) '課堂筆記' }
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $tmp = Join-Path $env:TEMP 'loneduck'
@@ -28,12 +32,58 @@ New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 
 function Log($msg) { Write-Host ("{0}  {1}" -f (Get-Date -Format 'HH:mm:ss'), $msg) }
 function Now-Ms { [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() }
-function Db-Get($path, $extra = '') { Invoke-RestMethod -Uri "$db/$path.json$auth$extra" -Method Get }
+
+# 登入總電腦專用帳號：只在第一次問密碼，之後只留下登入憑證（不存密碼）
+$script:idToken = ''
+$script:tokenExp = 0
+function Use-Token($id, $refresh, $seconds) {
+  $script:idToken = $id
+  $script:tokenExp = (Now-Ms) + ([int]$seconds - 300) * 1000
+  if ($refresh -and $refresh -ne $cfg.refreshToken) { Cfg-Set 'refreshToken' $refresh; Save-Cfg }
+}
+function Sign-In {
+  while ($true) {
+    Write-Host ''
+    Write-Host ('請輸入總電腦帳號 ' + $cfg.email + ' 的密碼後按 Enter（輸入時不會顯示）。')
+    Write-Host '（就是在 Firebase 主控台 > Authentication > 使用者 新增這個帳號時設定的密碼）'
+    $sec = Read-Host '密碼' -AsSecureString
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+    try { $pw = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+    $body = @{ email = $cfg.email; password = $pw; returnSecureToken = $true } | ConvertTo-Json
+    $pw = $null
+    try {
+      $r = Invoke-RestMethod -Uri ('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + $cfg.apiKey) -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType 'application/json; charset=utf-8'
+      Use-Token $r.idToken $r.refreshToken $r.expiresIn
+      Write-Host '登入成功，之後開啟就不用再輸入密碼。'
+      return
+    } catch {
+      Write-Host '登入失敗：密碼不對，或 Firebase 還沒開啟「電子郵件/密碼」登入、還沒新增這個帳號。請再試一次。'
+    }
+  }
+}
+function Auth-Q {
+  if (-not $script:idToken -or (Now-Ms) -ge $script:tokenExp) {
+    if (-not $cfg.refreshToken) { Sign-In }
+    else {
+      try {
+        $r = Invoke-RestMethod -Uri ('https://securetoken.googleapis.com/v1/token?key=' + $cfg.apiKey) -Method Post -Body @{ grant_type = 'refresh_token'; refresh_token = $cfg.refreshToken } -ContentType 'application/x-www-form-urlencoded'
+        Use-Token $r.id_token $r.refresh_token $r.expires_in
+      } catch {
+        $err = $_
+        $code = 0; try { $code = [int]$err.Exception.Response.StatusCode } catch {}
+        if ($code -eq 400) { Log '登入憑證失效（可能改過密碼或停用了帳號），請重新登入。'; Cfg-Set 'refreshToken' ''; Save-Cfg; Sign-In }
+        else { throw }
+      }
+    }
+  }
+  return '?auth=' + [Uri]::EscapeDataString($script:idToken)
+}
+function Db-Get($path, $extra = '') { Invoke-RestMethod -Uri "$db/$path.json$(Auth-Q)$extra" -Method Get }
 function Db-Raw($method, $path, [string]$json) {
-  Invoke-RestMethod -Uri "$db/$path.json$auth" -Method $method -Body ([Text.Encoding]::UTF8.GetBytes($json)) -ContentType 'application/json; charset=utf-8' | Out-Null
+  Invoke-RestMethod -Uri "$db/$path.json$(Auth-Q)" -Method $method -Body ([Text.Encoding]::UTF8.GetBytes($json)) -ContentType 'application/json; charset=utf-8' | Out-Null
 }
 function Db-Send($method, $path, $obj) { Db-Raw $method $path (ConvertTo-Json -InputObject $obj -Depth 10 -Compress) }
-function Db-Delete($path) { Invoke-RestMethod -Uri "$db/$path.json$auth" -Method Delete | Out-Null }
+function Db-Delete($path) { Invoke-RestMethod -Uri "$db/$path.json$(Auth-Q)" -Method Delete | Out-Null }
 function Safe-Id($s) { ([string]$s).ToLower() -replace '[^a-z0-9]', '' }
 
 # 檔案在資料庫裡是切成小段的 base64
@@ -267,6 +317,7 @@ Write-Host '浪達投影 總電腦小程式已啟動。'
 Write-Host "課堂筆記會存到：$outDir"
 Write-Host '這個視窗開著就會一直工作；要停止就關掉它。'
 Write-Host ''
+try { $null = Auth-Q } catch { Log "連線問題：$($_.Exception.Message)（會自動重試）" }
 $lastErr = ''
 while ($true) {
   try {

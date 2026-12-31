@@ -117,10 +117,11 @@ python3 -m http.server 8000
 使用方式：
 
 1. 把 `agent` 資料夾放在總電腦上（需要裝 Microsoft PowerPoint）。
-2. 點兩下 `啟動.bat`。第一次會請你貼上 Firebase 的「資料庫密鑰」（Firebase 主控台 › 專案設定 › 服務帳戶 › 資料庫密鑰），之後會記在 `config.json`。
-3. 視窗開著就會一直工作。要開機自動執行，把 `啟動.bat` 的捷徑放進「啟動」資料夾（Win＋R 輸入 `shell:startup`）。
+2. 先在 Firebase 主控台：Authentication › Sign-in method 開啟「電子郵件/密碼」；Authentication › Users › 新增使用者，電子郵件填 `agent@loneduck-projection.firebaseapp.com`，密碼自己設定。這個帳號只拿得到轉檔、存筆記需要的權限（見 `database.rules.json`）。
+3. 點兩下 `啟動.bat`。第一次會請你輸入上一步設定的密碼，登入後 `config.json` 只留下登入憑證，不存密碼。
+4. 視窗開著就會一直工作。要開機自動執行，把 `啟動.bat` 的捷徑放進「啟動」資料夾（Win＋R 輸入 `shell:startup`）。
 
-小程式沒開時，投影端上傳 PowerPoint 會提示先另存成 PDF。`config.json` 裡有密鑰，不要上傳到 GitHub 或分享出去。
+小程式沒開時，投影端上傳 PowerPoint 會提示先另存成 PDF。`config.json` 裡的登入憑證不要上傳到 GitHub 或分享出去；萬一外流，到 Authentication › Users 把這個帳號的密碼改掉就會失效。
 
 ## 檔案結構
 
